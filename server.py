@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from accounts import account
 from monitor import snapshot
+from equipment import validate_device
 from engine import DEFAULT
 from models import Forecasts
 from simulation import Bed, alarms
@@ -73,7 +74,7 @@ for asset in ("three.min.js", "farm-geometry.js", "farm-view.js", "farm-dashboar
     ASSETS["/" + asset] = (asset, "text/javascript")
 ASSETS["/grass.jpg"] = ("grass.jpg", "image/jpeg")
 
-for name in ("dashboard.js", "common.js", "alerts.js", "profile.js", "vendor/echarts/echarts.min.js"):
+for name in ("dashboard.js", "common.js", "alerts.js", "inspection.js", "profile.js", "vendor/echarts/echarts.min.js"):
     ASSETS["/" + name] = (name, "text/javascript")
 ASSETS.update({"/alerts": ("alerts.html", "text/html"), "/profile": ("profile.html", "text/html"),
                "/dashboard.css": ("dashboard.css", "text/css")})
@@ -132,7 +133,28 @@ class Farm:
             raise ValueError
         if op != "view" and params.get("hour") != bed.hour:
             return {"stale": True}
-        if op == "advance":
+        if op == "device":
+            index, fault = params["index"], params["fault"]
+            if not isinstance(fault, str):
+                raise ValueError
+            validate_device(index, fault)
+            if fault:
+                bed.faults[str(index)] = fault
+            else:
+                bed.faults.pop(str(index), None)
+            for item in self.beds:
+                item.advance()
+                issued = self.issued.pop(item.zone, {})
+                if issued:
+                    item.history[-1]["issued"] = issued
+        elif op == "clear_faults":
+            for item in self.beds:
+                item.faults.clear()
+                item.advance()
+                issued = self.issued.pop(item.zone, {})
+                if issued:
+                    item.history[-1]["issued"] = issued
+        elif op == "advance":
             count = params["count"]
             if count not in (1, 6, 24):
                 raise ValueError
@@ -147,6 +169,7 @@ class Farm:
                     record = item.history[-1]
                     if inject == "probe":
                         record["missing"] = probe
+                        record["probe_values"][probe] = None
                     issued = self.issued.pop(item.zone, {})
                     if inject == "forecast":
                         issued["测试信号"] = record["clean"][0] + 6

@@ -36,7 +36,7 @@ const portal = (() => {
     const next = new URL(location.href)
     next.searchParams.set('house',picker.value)
     // Alarm links identify observations in one specific house.
-    for(const key of ['bed','field','zone','gap','sensor','origin','length'])next.searchParams.delete(key)
+    for(const key of ['bed','field','zone','gap','sensor','origin','length','device'])next.searchParams.delete(key)
     location.assign(next)
   }
   el('person').before(picker,nav)
@@ -74,8 +74,11 @@ const portal = (() => {
     el('alertCount').textContent=current.length || ''
     const fresh=previous==null?current:snapshot.events.filter(e=>!previousIds.has(e.id))
     if(previous==null || snapshot.hour>previous || fresh.length){
-      const first=fresh.find(e=>e.kind==='采集') || fresh.find(e=>e.kind==='推理') || fresh[0]
-      if(first) warn(label+'仿真 · '+first.sensor+' '+first.reason+' · 共 '+fresh.length+' 条新告警')
+      const first=fresh.find(e=>e.kind==='设备') || fresh.find(e=>e.kind==='采集') || fresh.find(e=>e.kind==='推理') || fresh[0]
+      if(first){
+        const target=first.kind==='设备'?'/alerts?device='+encodeURIComponent(first.sensor)+'#equipment':'/alerts'
+        warn(label+'仿真 · '+first.sensor+' '+first.reason+' · 共 '+fresh.length+' 条新告警',target)
+      }
       else el('flash').hidden=true
       document.dispatchEvent(new CustomEvent('farmupdate',{detail:snapshot}))
     }

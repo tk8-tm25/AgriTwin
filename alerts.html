@@ -3,15 +3,49 @@
 <link rel="stylesheet" href="/dashboard.css">
 <script defer src="/vendor/echarts/echarts.min.js"></script>
 <script defer src="/common.js"></script>
+<script defer src="/inspection.js"></script>
 <script defer src="/alerts.js"></script></head>
 <body><header></header><main class="wrap"><div class="title"><div><h1>异常检测</h1><span id="sample" class="subtle"></span></div>
-<div class="row"><button id="live" class="primary">仿真监测</button><button id="archive">WUR 历史核查</button></div></div>
+<div class="row"><button id="live" class="primary">仿真监测</button><button id="equipment">设备巡检</button><button id="archive">WUR 历史核查</button></div></div>
+<section id="inspection" hidden>
+<div class="stats" id="deviceStats"></div>
+<div class="inspectionGrid">
+<article>
+  <div class="head"><h2>设备清单</h2><div class="row"><span class="detail" id="deviceCount"></span><button id="clearFaults" hidden>清除模拟故障</button></div></div>
+  <div class="filters">
+    <input id="deviceSearch" type="search" placeholder="编号或设备名称" aria-label="搜索设备">
+    <select id="deviceArea" aria-label="巡检分区"><option value="">全部分区</option><option>A</option><option>B</option><option>C</option></select>
+    <select id="deviceType" aria-label="设备类型"><option value="">全部设备</option><option>传感器</option><option>执行器</option></select>
+    <label><input type="checkbox" id="onlyFaults"> 只看异常</label>
+  </div>
+  <div id="deviceList"></div>
+</article>
+<article id="devicePanel">
+  <div class="head"><h2 id="deviceTitle">选择设备</h2><span id="deviceState"></span></div>
+  <p id="deviceLocation"></p>
+  <div id="deviceReading"></div>
+  <div id="suggestion"></div>
+  <h3 id="deviceChartTitle">近 12 次采样趋势</h3>
+  <div id="deviceChart"></div>
+  <h3>最近 6 次采样</h3>
+  <div id="deviceHistory"></div>
+  <div class="filters"><button id="trace">检索此设备告警</button><a id="deviceBoard" class="btnLink">看板定位</a><button id="retest">复检一次</button></div>
+  <details id="diagnosticTest"><summary>模拟设备故障</summary>
+    <p>按仿真时钟采样，每次操作推进整座温室 1 小时。模拟故障会持续到手动解除，复检只检查下一次回传。</p>
+    <div class="filters"><select id="deviceFault" aria-label="设备故障模式"></select>
+    <button class="primary" id="injectDevice">注入故障</button></div>
+  </details>
+  <div id="simulationActive" hidden><p id="faultName"></p><button id="restore">解除模拟并复检</button></div>
+  <p id="deviceMessage" role="status"></p>
+</article>
+</div>
+</section>
 <div id="indicators" class="stats"></div>
 <div class="duo"><article><h2>告警次数趋势</h2><div id="eventLine" class="viz"></div></article>
 <article><h2>异常来源</h2><div id="eventPie" class="viz"></div></article></div>
-<article><div class="head"><h2>告警检索</h2><span id="identity" class="detail"></span></div>
+<article id="eventLog"><div class="head"><h2>告警检索</h2><span id="identity" class="detail"></span></div>
 <div class="filters"><input type="search" id="search" placeholder="输入测点编号、字段或异常描述" aria-label="搜索测点">
-<select id="area" aria-label="选择分区"></select><select id="kind" aria-label="异常来源"><option value="">全部来源</option><option>采集</option><option>推理</option><option>环境</option></select>
+<select id="area" aria-label="选择分区"></select><select id="kind" aria-label="异常来源"><option value="">全部来源</option><option>设备</option><option>采集</option><option>推理</option><option>环境</option></select>
 <select id="filter" aria-label="处理状态"><option value="">全部状态</option><option>未确认</option><option>已确认</option></select></div>
 <div class="scroll"><table><thead><tr><th>时间</th><th>来源</th><th>分区 / 测点</th><th>异常</th><th>读数及依据</th><th>定位</th><th>状态</th></tr></thead><tbody id="records"></tbody></table></div>
 <div class="head"><span id="resultCount"></span><div class="row"><button id="prev">上一页</button><button id="next">下一页</button></div></div>

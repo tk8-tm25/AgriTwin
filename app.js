@@ -59,9 +59,16 @@ function render(){
   $('clock').textContent='仿真时间　'+last.time.replace('T',' ')+'　·　按步推进'
   $('zone').textContent=zones[zone]
   $('notice').textContent=data.alerts.length?'当前告警　'+data.alerts.join(' · '):''
+  const equipment=data.monitor.devices.filter(d=>d.zone==='ABC'[zone])
+  const issues=equipment.filter(d=>d.status)
+  $('hardwareLink').hidden=!issues.length
+  if(issues.length){
+    $('hardwareLink').href=portal.scoped('/alerts?device='+issues[0].sensor+'#equipment')
+    $('hardwareLink').textContent='设备异常 · '+issues.map(d=>d.sensor+' '+d.status).join('、')+'　查看巡检 →'
+  }
   $('outside').textContent='室外 '+fmt(last.outside[0])+' °C　'+fmt(last.outside[1])+'% RH'
   buttons('zones',zones,zone,selectZone)
-  $('metrics').innerHTML=names.map((name,i)=>'<button class="'+(i===metric?'active':'')+'">'+name+
+  $('metrics').innerHTML=names.map((name,i)=>'<button class="'+(i===metric?'active':'')+'">'+name+(equipment[i].status?' · 估计值':'')+
     '<br><b>'+fmt(last.clean[i],i)+'</b> '+units[i]+'<canvas width="180" height="70"></canvas></button>').join('')
   Array.from($('metrics').children).forEach((button,i)=>{
     button.onclick=()=>{
@@ -92,7 +99,7 @@ function render(){
   })
   buttons('mode',['自动','手动'],data.auto?0:1,i=>{if(i!==Number(!data.auto))request('mode')})
   $('devices').innerHTML=devices.map((name,i)=>'<div class="device"><em>'+['✣','♧','☀','▤'][i]+
-    '</em><div>'+name+'</div><span>'+(data.action[i]?'已开启':'已关闭')+'</span><button role="switch" aria-label="'+name+
+    '</em><div>'+name+'</div><span>'+(equipment[9+i].status || (data.action[i]?'已开启':'已关闭'))+'</span><button role="switch" aria-label="'+name+
     '" aria-checked="'+!!data.action[i]+'" class="'+(data.action[i]?'on':'')+'" '+(data.auto?'disabled':'')+'></button></div>').join('')
   $('devices').querySelectorAll('button').forEach((button,index)=>button.onclick=()=>request('switch',{index}))
   $('policy').textContent=data.auto?'LSTM 预测控制 · 自动优化通风与灌溉，最短启停间隔 2 小时。':'手动模式 · 开关指令在下一仿真小时生效。'

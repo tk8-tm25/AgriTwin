@@ -56,3 +56,29 @@ header .bar nav{flex:1;justify-content:center}
   #person,#house{font-size:13px;padding:7px 6px}
   #person{max-width:24vw}
 }
+
+.inspectionGrid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(360px,1fr);gap:16px;align-items:start}
+#inspection .filters label{display:flex;align-items:center;gap:5px;margin:0;white-space:nowrap}
+#inspection .filters input[type=checkbox]{width:auto}
+#inspection .filters input[type=search]{width:170px}
+#deviceList{max-height:590px;overflow:auto;padding-right:4px}
+#deviceList button{display:grid;align-items:center;grid-template-columns:1fr 1fr 1.65fr auto;text-align:left;width:100%;font-size:13px;padding:12px 10px;margin:3px 0;gap:8px}
+#deviceList button.selected{border-color:var(--green);background:#eff9f4}
+#deviceList .deviceName{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+#deviceList .simTag{font-style:normal;font-size:11px;padding:1px 6px;border-radius:999px;background:#fff1d6;color:#9a5b00;white-space:nowrap}
+#deviceList .reading{color:var(--muted)}
+#clearFaults{font-size:12px;padding:5px 10px;border-color:#d8a35d;color:#8c4b00;background:#fff8eb}
+#inspection .ok{color:var(--green);font-size:12px}
+#devicePanel{scroll-margin-top:76px}
+#devicePanel h3{font-size:14px;margin-bottom:4px}
+#deviceReading b{font-size:19px}
+#deviceChart{height:180px;margin:6px 0 12px}
+.btnLink{display:inline-flex;align-items:center;padding:8px 12px;border:1px solid var(--line);border-radius:10px;font-size:13px;color:var(--ink);text-decoration:none;background:#fff}
+.btnLink:hover{border-color:var(--green);color:var(--green)}
+#deviceHistory div{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;font-size:13px;padding:7px 0;border-bottom:1px solid var(--line)}
+#deviceHistory time{color:var(--muted)}
+#simulationActive button{border-color:var(--green);color:var(--green)}
+#deviceMessage{margin:12px 0 0;color:var(--green)}
+#hardwareLink{display:block;margin:12px 0;padding:10px 14px;background:#ffefe2;color:#973d18}
+@media(max-width:1000px){.inspectionGrid{grid-template-columns:1fr}#deviceList{max-height:320px}}
+@media(max-width:640px){#deviceList button{grid-template-columns:1fr 1fr auto}#deviceList .reading{display:none}#deviceHistory div{font-size:12px;gap:5px}#inspection .filters{gap:6px}#inspection select{font-size:13px}}
