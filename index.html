@@ -2,6 +2,10 @@
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,"><title>AgriTwin · 智慧温室</title><link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="/dashboard.css">
+<script defer src="/vendor/echarts/echarts.min.js"></script>
+<script defer src="/common.js"></script>
+<script defer src="dashboard.js"></script>
 <script defer src="scene.js"></script><script defer src="app.js"></script>
 </head><body>
 <header><div class="wrap bar"><strong><i></i>AgriTwin</strong>
@@ -16,9 +20,16 @@
 <div class="split">
 <article class="twin"><div class="head"><h2>温室数字孪生</h2><div id="zones" class="group"></div></div>
 <div class="garden"><canvas id="scene" width="1600" height="640"></canvas><div id="pins"></div></div>
-<div class="foot"><span>生菜种植区 · 点击测点切换分区</span><span id="outside"></span></div></article>
+<div class="beds" id="bedSelect"></div>
+<div class="foot"><span id="probeText"></span><span id="outside"></span></div></article>
 <article><div class="head"><h2>设备控制</h2><div id="mode" class="group"></div></div><div id="devices"></div><div class="hint" id="policy"></div></article>
 </div>
+<div class="trio">
+<article><h2 id="fieldName">三区对比</h2><div class="viz" id="zoneLine"></div></article><article><h2>本区环境 · 近 24 小时</h2><div class="viz" id="healthPie"></div></article><article><h2>本区设备运行 · 近 24 小时</h2><div class="viz" id="runningPie"></div></article>
+</div>
+<div class="duo"><article><h2>种植床分布 · 12 个虚拟探头</h2><div id="bedmap"></div><p>选择种植床查看墒情曲线。读数由所在分区的模拟墒情叠加空间差异生成。</p></article>
+<article><h2 id="bedName">种植床墒情</h2><div class="viz" id="soilLine"></div></article></div>
+<article><h2>棚内外温度 · 近 24 小时</h2><div class="viz" id="airLine"></div></article>
 </section>
 <section id="lab" hidden><article><div class="head"><h2>外部天气推演</h2><button id="reset">恢复原始天气</button></div>
 <div class="sliders"><label>室外温度变化 <b id="degree"></b><input type="range" id="shift" min="-10" max="5" value="0"></label>
@@ -26,10 +37,12 @@
 <div id="impact" class="hint"></div></article></section>
 <article id="trend"><div class="head"><h2 id="chartName">环境趋势</h2><div class="row"><select id="model" aria-label="预测模型"><option value="both">双模型对比</option><option value="lstm">LSTM</option><option value="transformer">Transformer</option></select><div class="group" id="horizons"></div></div></div>
 <div id="legend"></div><div class="plot"><canvas id="chart"></canvas><output id="tip" hidden></output></div><div id="accuracy" class="foot"></div></article>
-<article id="quality"><div class="head"><h2>传感器诊断</h2><div class="row"><button id="loss">模拟湿度丢包</button><button id="bias">模拟温度偏移</button></div></div>
+<article id="quality"><div class="head"><h2>传感器诊断</h2><a href="/alerts">全棚异常检测 →</a><div class="row"><button id="loss">模拟湿度丢包</button><button id="bias">模拟温度偏移</button></div></div>
 <div class="hint">注入故障将推进 1 小时，曲线采用卡尔曼滤波后的估计值。</div><div id="events"></div></article>
-<section id="report" hidden>
-<article><div class="head"><h2>历史用量 · 全棚</h2><a href="/history.csv" download="AgriTwin.csv">导出逐时 CSV ↓</a></div><div id="usage"></div></article>
+<section id="report" hidden><div class="trio">
+<article><h2>设备耗电构成 · 近 24 小时</h2><div class="viz" id="energyPie"></div></article><article><h2>分区用水构成 · 近 24 小时</h2><div class="viz" id="waterPie"></div></article><article><h2>逐时耗电 · 近 24 小时</h2><div class="viz" id="energyLine"></div></article>
+</div>
+<article><h2>全棚用电流向 · 分区到设备 · 近 24 小时 (kWh)</h2><div class="viz" id="powerFlow"></div></article><article><div class="head"><h2>历史用量 · 全棚</h2><a href="/history.csv" download="AgriTwin.csv">导出逐时 CSV ↓</a></div><div id="usage"></div></article>
 <article><div class="head"><h2>控制策略对照 · 7 天</h2><button id="export">导出对照 CSV ↓</button></div><div id="compare"></div><div class="hint">固定默认阈值，3 个分区同步回放相同天气与噪声。超限按分区逐小时累计，卷帘电机耗电忽略。负节约率表示消耗增加。</div></article></section>
 </main>
 <dialog id="modal"><form id="form"><h2>分区告警设置</h2><label>温度上限 (°C)<input name="temp" type="number" min="10" max="45" required step=".1"></label>

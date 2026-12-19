@@ -7,6 +7,10 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="../style.css">
 <link rel="stylesheet" href="replay.css">
+<link rel="stylesheet" href="/dashboard.css">
+<script defer src="/vendor/echarts/echarts.min.js"></script>
+<script defer src="/common.js"></script>
+<script defer src="insights.js"></script>
 <script defer src="replay.js"></script>
 </head>
 <body>
@@ -22,6 +26,8 @@
 </div>
 <div id="loading" role="status">正在读取 Chronos 推理结果…</div>
 <div id="results" hidden>
+  <div id="replayWarning" role="alert"></div>
+  <div id="windowStats" class="stats"></div>
   <article>
     <div class="head"><h2>Chronos-3 Mini <span>零样本推理</span></h2>
       <div class="row">
@@ -38,6 +44,19 @@
     <div id="outcome"></div>
     <div class="foot">时间为数据集原始时钟。图上每个时刻对应截至该时刻的上一小时平均棚温，虚线为 28 °C 演示阈值。</div>
   </article>
+  <div class="duo">
+<article><h2>逐时偏差 · 预测减实测</h2><div class="viz" id="residuals"></div></article><article><h2>当前分区 · 28 天误差分布</h2><div class="viz" id="errorPie"></div></article></div>
+<article>
+<div class="head"><h2>实测数据联查</h2><div class="row"><select id="range" aria-label="回看长度"><option value="24">回看 24 小时</option><option value="72">回看 3 天</option><option value="168">回看 7 天</option></select><a href="telemetry.csv" download>补充测点 CSV ↓</a></div></div>
+<p id="period"></p><div class="filters"><label>观测通道<select id="channel"></select></label><span id="channelSummary" class="subtle"></span></div>
+<div class="viz" id="observed"></div><details><summary>展开全部 19 项观测指标</summary><div class="scroll" id="samples"></div></details>
+</article>
+<div class="duo">
+<article><h2>室内外温度与基质温度</h2><div class="viz" id="temperature"></div></article><article><h2>基质含水量 · 双探头</h2><div class="viz" id="substrate"></div></article>
+<article><h2>温室开窗与幕帘</h2><div class="viz" id="ventilation"></div></article><article><h2>室内外相对湿度</h2><div class="viz" id="humidity"></div></article>
+</div>
+<article><div class="head"><h2>六区每日 MAE · 点击色块定位当天最大偏差</h2><span class="subtle">28 天 · 单位 °C</span></div><div id="matrix" class="viz"></div></article>
+<div class="duo"><article><h2>各预测时距 MAE · 全棚</h2><div class="viz" id="leadChart"></div></article><article><h2>高温预警 · 全棚 P90</h2><div class="viz" id="alarmPie"></div></article></div>
   <article>
     <div class="head"><h2>全部分区 · 672 次起报</h2><a href="metrics.csv" download>下载误差表 ↓</a></div>
     <div class="scroll" id="summary"></div>
@@ -49,7 +68,7 @@
   </article>
   <article>
     <div class="head"><h2>高温预警核对</h2><a href="alerts.csv" download>下载预警统计 ↓</a></div>
-    <div class="scroll" id="warnings"></div>
+    <div class="viz" id="alarmFlow"></div><div class="scroll" id="warnings"></div>
     <div class="foot">仅统计起报前一小时均温 ≤ 28 °C 的窗口。未来 6 小时内任一小时超过 28 °C 计为一次高温窗口。预警以所选分位数越线为准。</div>
   </article>
   <div class="foot"><span>历史输入包括棚温、湿度、两侧开窗、补光、室外温度和辐射。推理只使用起报前的观测。</span>

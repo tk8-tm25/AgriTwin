@@ -21,6 +21,12 @@ async function request(op='view', extra={}) {
     if(!response.ok) throw Error('操作失败，请检查参数')
     const result=await response.json()
     if(result.stale){ pending=true; return }
+    portal.update(result.monitor)
+    if(result.error){
+      $('trend').hidden=true
+      throw Error(result.error)
+    }
+    $('trend').hidden=tab==='report'
     data=result
     if(!pending) render()
   }catch(error){
@@ -58,7 +64,7 @@ function render(){
   Array.from($('metrics').children).forEach((button,i)=>{
     button.onclick=()=>{
       metric=i
-      if(tab==='report') switchTab('home')
+      if(tab==='report') location.hash='home'
       else render()
     }
     const ctx=button.querySelector('canvas').getContext('2d')
@@ -74,7 +80,8 @@ function render(){
     ctx.fillStyle=colors[i]+'14'
     ctx.fill()
   })
-  drawGarden(zone,data.action)
+  drawGarden(zone,data.action,selectedBed)
+  plotFarm()
   buttons('pins',data.beds.map((bed,i)=>'ABC'[i]+' · '+fmt(bed[metric],metric)+units[metric]),zone,selectZone)
   Array.from($('pins').children).forEach((pin,i)=>{
     pin.classList.add('pin')
@@ -195,7 +202,11 @@ function switchTab(name){
   $('quality').hidden=tab!=='home'
   request()
 }
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab))
+window.addEventListener('hashchange',()=>switchTab(activeTab()))
+function activeTab(){
+  return ['#report','#lab'].includes(location.hash)?location.hash.slice(1):'home'
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{location.hash=b.dataset.tab})
 $('model').onchange=drawChart
 window.addEventListener('resize',drawChart)
 $('step').onclick=()=>request('advance',{count:+$('count').value})
@@ -221,4 +232,18 @@ $('shift').oninput=$('rain').oninput=adjust
 $('reset').onclick=()=>{$('shift').value=$('rain').value=0;adjust()}
 $('degree').textContent='0 °C'
 $('percent').textContent='0%'
-request()
+
+zone=Math.max(0,['A','B','C'].indexOf(query.get('zone')))
+metric=Math.max(0,['TEMP','RH','LUX','CO2','SOIL','WC'].indexOf(query.get('field')))
+if(metric===5)metric=4
+$('scene').onclick=e=>{
+  const dx=e.offsetX*800/e.target.clientWidth-66
+  const dy=e.offsetY*320/e.target.clientHeight-163
+  const pos=(40*dx+87*dy)/9685
+  const depth=(35*dx-166*dy)/9685
+  if(pos>=0 && pos<3 && depth>=0 && depth<=2){
+    const area=Math.floor(pos)
+    setBed(area,Math.min(3,Math.floor((pos-area)*4)))
+  }
+}
+switchTab(activeTab())

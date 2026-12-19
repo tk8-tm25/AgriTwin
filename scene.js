@@ -1,4 +1,4 @@
-function drawGarden(zone, actions) {
+function drawGarden(zone, actions, selectedBed) {
   const ctx = document.querySelector('#scene').getContext('2d')
   ctx.setTransform(2,0,0,2,0,0)
   ctx.clearRect(0,0,800,320)
@@ -62,6 +62,11 @@ function drawGarden(zone, actions) {
           }
         }
       }
+    }
+    if(k===zone){
+      const start=k+.046+selectedBed*.225
+      path([[start,.06,17],[start+.22,.06,17],[start+.22,1.94,17],[start,1.94,17],[start,.06,17]],
+           '#cbff6244','#eaff96',2.8)
     }
     block(k+.45,.02,.09,.08,35,35,'white','#e7ede6','#a9bcba')
     block(k+.46,.017,.067,.01,31,8,'#315458','#34524c','#617d77')

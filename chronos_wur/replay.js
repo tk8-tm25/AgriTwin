@@ -97,6 +97,7 @@ function renderWindow() {
     {name:'昨日同期', color:'#9263bb', points:values('yesterday'), offset:6}
   ]
   draw(lines, low, high, time)
+  insights(rows,median,actual,low,high)
 }
 
 function draw(lines, low, high, time) {
@@ -181,8 +182,21 @@ async function init() {
     ['metrics','predictions','alerts','hourly'].map(readTable))
   for (const zone of new Set(forecasts.map(r => r.zone))) zoneSelect.add(new Option(zone,zone))
   for (const date of new Set(forecasts.map(r => r.origin))) originSelect.add(new Option(date.slice(0,16),date))
+  const query=new URLSearchParams(location.search)
+  const extra = await readTable('telemetry')
+  const lookup=new Map(extra.map(r=>[r.zone+r.hour_start,r]))
+  for(const row of historyRows)Object.assign(row,lookup.get(row.zone+row.hour_start))
   zoneSelect.value='Reference'
   originSelect.value='2020-05-02 06:00:00'
+  for(const [field,select] of [['zone',zoneSelect],['origin',originSelect],['length',lengthSelect]]){
+    if(Array.from(select.options).some(o=>o.value===query.get(field)))select.value=query.get(field)
+  }
+  if(query.has('gap')){
+    const target=Array.from(originSelect.options).find(o=>o.value.slice(0,16)>=query.get('gap'))
+    originSelect.selectedIndex=target?.index ?? originSelect.options.length-1
+    byId('range').value='168'
+  }
+  setupChannels()
   byId('results').hidden=false
   displayStats()
   renderWindow()
@@ -196,6 +210,8 @@ async function init() {
   }
   lengthSelect.onchange = () => {displayStats(); renderWindow()}
   zoneSelect.onchange = originSelect.onchange = renderWindow
+  byId('range').onchange=byId('channel').onchange=renderWindow
+  if(query.has('gap'))byId('period').scrollIntoView()
   window.addEventListener('resize',renderWindow)
 }
 init().catch(error => {

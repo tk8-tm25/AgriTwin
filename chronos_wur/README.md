@@ -1,8 +1,14 @@
 # WUR 番茄温室 · Chronos-3 Mini 零样本推理
 
-通过 AgriTwin 的「Chronos 回放」查看各分区的逐小时实测、P50、P10–P90 和基线。页面读取已生成的 CSV。切换起报时刻或历史长度即可复核结果，预报不会向仿真温室发送控制指令。
+通过 AgriTwin 的「推理分析」查看各分区的逐小时实测、P50、P10–P90 和基线。页面读取已生成的 CSV。切换起报时刻或历史长度即可复核结果，预报不会向仿真温室发送控制指令。
 
 ![回放截图](preview.png)
+
+## 补充观测
+
+[telemetry.csv](telemetry.csv) 从同一 WUR CC0 数据包的 GreenhouseClimate.csv、Weather.csv、GrodanSens.csv 提取 CO₂、光合有效辐射、节能幕帘、低位管温、室外湿度、风速和两组基质含水量、电导率、温度。通过分区及小时起点与原有 7 个通道关联。每列每小时少于 9 个有效样本时留空，连续空白在异常页合并展示。缺口可能与数据归档结束有关，无法据此认定硬件故障。
+
+重建时先按下文执行 prepare.py 解压数据，再从项目根目录执行 `python chronos_wur/telemetry.py`。展示用的补充记录不参与 Chronos 计算。
 
 ## 数据与时间边界
 
