@@ -232,7 +232,6 @@ $('shift').oninput=$('rain').oninput=adjust
 $('reset').onclick=()=>{$('shift').value=$('rain').value=0;adjust()}
 $('degree').textContent='0 °C'
 $('percent').textContent='0%'
-
 zone=Math.max(0,['A','B','C'].indexOf(query.get('zone')))
 metric=Math.max(0,['TEMP','RH','LUX','CO2','SOIL','WC'].indexOf(query.get('field')))
 if(metric===5)metric=4
@@ -247,3 +246,239 @@ $('scene').onclick=e=>{
   }
 }
 switchTab(activeTab())
+
+// ===== 智能环控助手（DeepSeek）=====
+const controls=['风机','水肥泵','补光','卷帘']
+const CHAT_KEY='agritwin.chat'
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+const nowISO=()=>new Date().toISOString()
+const tsLabel=ts=>{
+  if(!ts)return ''
+  const d=new Date(ts)
+  if(isNaN(d))return ''
+  return d.toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})
+}
+
+// 会话：{id, title, updated, messages:[{role,content,ts}]}
+let sessions=[]
+try{
+  const raw=JSON.parse(localStorage.getItem(CHAT_KEY))||[]
+  sessions=Array.isArray(raw)?raw:[]
+}catch(_){sessions=[]}
+let activeId=null
+
+// 旧版扁平消息数组 → 迁移成单个会话（兼容之前的 localStorage 格式）
+function migrate(){
+  if(!Array.isArray(sessions)||sessions.length&&sessions[0].messages)return
+  const old=sessions.filter(m=>m&&m.content)
+  const msgs=old.map(m=>({role:m.role,content:m.content,ts:m.ts||nowISO()}))
+  sessions=msgs.length?[{id:nowISO(),title:titleOf(msgs),updated:msgs.at(-1).ts,messages:msgs}]:[]
+  persist()
+}
+function titleOf(messages){
+  const first=messages.find(m=>m.role==='user')
+  return first?summary(first.content,12):'新对话'
+}
+
+function persist(){
+  try{localStorage.setItem(CHAT_KEY,JSON.stringify(sessions))}catch(_){}
+}
+function cur(){return sessions.find(s=>s.id===activeId)}
+function ensureSession(){
+  if(cur())return
+  const s={id:nowISO(),title:'新对话',updated:nowISO(),messages:[]}
+  sessions.unshift(s)
+  activeId=s.id
+  persist()
+}
+function renderChat(){
+  const s=cur()||{messages:[]}
+  $('chat').replaceChildren()
+  for(const m of s.messages)ch(m.role,m.content,m.role==='assistant')
+  if(!s.messages.length){
+    const tip=document.createElement('div')
+    tip.className='hint';tip.textContent='点击「导入当前情况」或直接输入问题开始对话。'
+    $('chat').appendChild(tip)
+  }
+  $('chat').scrollTop=$('chat').scrollHeight
+}
+function newChat(){
+  const s={id:nowISO(),title:'新对话',updated:nowISO(),messages:[]}
+  sessions.unshift(s)
+  activeId=s.id
+  persist()
+  renderChat()
+  $('prompt').focus()
+}
+function clearChat(){
+  sessions=[]
+  activeId=null
+  $('chat').replaceChildren()
+  try{localStorage.removeItem(CHAT_KEY)}catch(_){}
+  chatTip('全部对话已清空。')
+}
+function ch(role,text,isMd){
+  const el=document.createElement('div')
+  el.className='msg '+role
+  if(isMd)el.innerHTML=md(text)
+  else el.textContent=text
+  $('chat').appendChild(el)
+  return el
+}
+const chatTip=t=>ch('hint',t)
+
+// 轻量 Markdown 渲染
+function md(text){
+  const inline=s=>s
+    .replace(/`([^`]+)`/g,'<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
+    .replace(/(^|\s)\*([^*\n]+)\*(?=\s|$)/g,'$1<em>$2</em>')
+  const out=[], codeBuf=[]
+  let list=null, inCode=false
+  const closeList=()=>{ if(list){out.push('</'+list+'>');list=null} }
+  for(const raw of String(text).split('\n')){
+    const line=esc(raw), t=line.trim()
+    if(t.startsWith('```')){
+      if(inCode){out.push('<pre><code>'+codeBuf.join('\n')+'</code></pre>');codeBuf.length=0;inCode=false}
+      else inCode=true
+      continue
+    }
+    if(inCode){codeBuf.push(line);continue}
+    if(/^#{1,4}\s/.test(t)){closeList();out.push('<h4>'+inline(t.replace(/^#+\s+/,''))+'</h4>');continue}
+    if(/^[-*+]\s/.test(t)){if(list!=='ul'){closeList();out.push('<ul>');list='ul'}out.push('<li>'+inline(t.replace(/^[-*+]\s+/,''))+'</li>');continue}
+    if(/^\d+[.)]\s/.test(t)){if(list!=='ol'){closeList();out.push('<ol>');list='ol'}out.push('<li>'+inline(t.replace(/^\d+[.)]\s+/,''))+'</li>');continue}
+    if(t===''){closeList();out.push('');continue}
+    closeList();out.push('<p>'+inline(line)+'</p>')
+  }
+  if(inCode)out.push('<pre><code>'+codeBuf.join('\n')+'</code></pre>')
+  closeList()
+  return out.join('')
+}
+
+function summary(text,max=14){
+  const plain=String(text||'')
+    .replace(/```[\s\S]*?```/g,' ').replace(/`([^`]*)`/g,'$1')
+    .replace(/[*#>_~|-]/g,' ').replace(/\s+/g,' ').trim()
+  return plain.length>max?plain.slice(0,max)+'…':(plain||'(无内容)')
+}
+
+function snap(){
+  if(!data)return chatTip('数据尚未加载，请稍后再试。')
+  ensureSession()
+  const last=data.history.at(-1)
+  const p=data.forecasts.lstm.slice(0,hours)
+  const pv=k=>p.map(v=>v[k]).join(' / ')
+  const table=[
+    ['仿真时间',last.time.replace('T',' ')+'　(已运行 '+data.hour+' 小时)'],
+    ['当前分区',zones[zone]+'　控制模式：'+(data.auto?'自动(预测控制)':'手动')],
+    ['告警',data.alerts.length?data.alerts.join('、'):'无'],
+    ['室外',fmt(last.outside[0],0)+' °C　'+fmt(last.outside[1],1)+'% RH'],
+    ['空气温度',fmt(last.clean[0],0)+' °C'],
+    ['相对湿度',fmt(last.clean[1],1)+'%'],
+    ['光照强度',fmt(last.clean[2],1)+' klx'],
+    ['CO₂ 浓度',fmt(last.clean[3],3)+' ppm'],
+    ['土壤墒情',fmt(last.clean[4],1)+'%'],
+    ['阈值设置',`温度上限 ${data.rules.temp}°C / 湿度上限 ${data.rules.rh}% / 墒情下限 ${data.rules.soil}%`],
+    ['设备状态',controls.map((d,i)=>(data.action[i]?'●':'○')+' '+d).join('　')],
+    ['累计用量','用水 '+data.totals[zone][0]+' L　·　用电 '+data.totals[zone][1].toFixed(2)+' kWh'],
+    ['未来'+hours+'小时预测(温度°C)',pv(0)],
+    ['未来'+hours+'小时预测(湿度%)',pv(1)],
+    ['未来'+hours+'小时预测(墒情%)',pv(4)],
+  ]
+  const rows=table.map(([k,v])=>`${k}：${v}`).join('\n')
+  const text='当前温室情况（'+zones[zone]+'）：\n'+rows
+  const s=cur()
+  s.messages.push({role:'user',content:text,ts:nowISO()})
+  if(!s.title||s.title==='新对话')s.title=summary(text,12)
+  s.updated=nowISO()
+  persist()
+  renderChat()
+}
+async function send(){
+  const input=$('prompt').value.trim()
+  if(!input)return
+  ensureSession()
+  const s=cur()
+  s.messages.push({role:'user',content:input,ts:nowISO()})
+  if(!s.title||s.title==='新对话')s.title=summary(input,12)
+  s.updated=nowISO()
+  persist()
+  renderChat()
+  $('prompt').value=''
+  $('send').disabled=true
+  const bubble=ch('bot','思考中…')
+  try{
+    const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(s.messages)})
+    if(!response.ok)throw Error('接口错误 '+response.status)
+    const {reply}=await response.json()
+    bubble.className='msg bot'
+    bubble.innerHTML=md(reply)
+    s.messages.push({role:'assistant',content:reply,ts:nowISO()})
+    s.updated=nowISO()
+    persist()
+  }catch(error){
+    bubble.textContent='请求失败：'+error.message
+    s.messages.pop()
+  }finally{
+    $('send').disabled=false
+    $('chat').scrollTop=$('chat').scrollHeight
+  }
+}
+
+// ===== 历史对话 =====
+function showHistory(){
+  $('chat').hidden=true
+  $('composer').hidden=true
+  $('hist').hidden=false
+  renderHistory()
+}
+function renderHistory(){
+  const q=($('histSearch').value||'').trim().toLowerCase()
+  const list=$('histList')
+  list.replaceChildren()
+  const found=sessions.filter(s=>(!q||(s.title||'').toLowerCase().includes(q)||s.messages.some(m=>m.content&&m.content.toLowerCase().includes(q))))
+  if(!found.length){
+    const empty=document.createElement('div')
+    empty.className='hint';empty.textContent=q?'没有匹配的对话。':'暂无历史对话。'
+    list.appendChild(empty)
+    return
+  }
+  found.forEach(s=>{
+    const el=document.createElement('button')
+    el.className='hitem'
+    el.innerHTML='<div class="htime">'+(tsLabel(s.updated)||'—')+' · '+(s.messages.length||0)+' 条</div><div class="hprev">'+esc(s.title||'新对话')+'</div>'
+    el.onclick=()=>{
+      activeId=s.id
+      $('hist').hidden=true
+      $('chat').hidden=false
+      $('composer').hidden=false
+      renderChat()
+    }
+    list.appendChild(el)
+  })
+}
+
+$('assistFab').onclick=()=>{
+  const box=$('assist')
+  const open=box.hidden
+  box.hidden=!open
+  if(open){ensureSession();renderChat();$('prompt').focus()}
+}
+$('assistClose').onclick=()=>$('assist').hidden=true
+$('newChat').onclick=newChat
+$('snap').onclick=snap
+$('send').onclick=send
+$('prompt').addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}
+})
+$('histBtn').onclick=showHistory
+$('histBack').onclick=()=>{
+  $('hist').hidden=true
+  $('chat').hidden=false
+  $('composer').hidden=false
+}
+$('clearChat').onclick=()=>{clearChat();renderHistory()}
+$('histSearch').addEventListener('input',renderHistory)
+
+migrate()
+if(sessions.length)activeId=sessions[0].id

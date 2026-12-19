@@ -1,3 +1,4 @@
+from io import BytesIO
 from pathlib import Path
 from engine import MEAN, SCALE, pack
 
@@ -7,10 +8,11 @@ class Forecasts:
         torch.set_num_threads(1)
         self.torch = torch
         directory = Path(__file__).parent / "models"
-        self.models = {
-            key: torch.jit.load(str(directory / (key + ".pt")), map_location="cpu").eval()
-            for key in ("lstm", "transformer")
-        }
+        self.models = {}
+        for key in ("lstm", "transformer"):
+            # 用 Python 读字节流再交给 torch，避开 torch 底层 fopen 无法处理中文路径的问题
+            with open(directory / (key + ".pt"), "rb") as f:
+                self.models[key] = torch.jit.load(BytesIO(f.read()), map_location="cpu").eval()
 
     def predict(self, key, history, hour, plans, zone, scenario=(0, 0)):
         if key == "baseline":
