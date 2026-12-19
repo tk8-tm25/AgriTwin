@@ -37,6 +37,8 @@ function farm(T) {
     wood = 0x786049,
     yellow = 0xb67224,
     blue = 0x4e7479;
+  const DOOR = 1.8,
+    DOOR_H = 2.3;
   function blade(w) {
     let g = new T.BufferGeometry(),
       a = [];
@@ -146,9 +148,11 @@ function farm(T) {
   function house(x, z, w, l, id) {
     part = id;
     B(x, 0.09, z, w + 0.6, 0.18, l + 0.6, 0xd6c99c);
+    B(x, 0.184, z, 0.98, 0.012, l - 2, 0xbfb79e);
+    B(x, 0.184, z + l / 2 - 0.5, w - 0.4, 0.012, 0.94, 0xbfb79e);
     for (let j = -w / 2 + 1; j < w / 2; j += 2) {
-      B(x + j, 0.29, z, 1.34, 0.35, l - 2, soil);
-      for (let a of [-0.7, 0.7]) B(x + j + a, 0.32, z, 0.12, 0.39, l - 2, wood);
+      B(x + j, 0.29, z, 1.0, 0.35, l - 2, soil);
+      for (let a of [-0.53, 0.53]) B(x + j + a, 0.32, z, 0.12, 0.39, l - 2, wood);
       C(x + j, 0.54, z, 0.06, l - 1, ink, pi / 2);
       for (let k = -l / 2 + 1.6; k < l / 2 - 1; k += 1.17) {
         plant(x + j, z + k, 1.65 + r() * 0.76);
@@ -157,12 +161,19 @@ function farm(T) {
     for (let u = -w / 2; u <= w / 2; u += 1) {
       let hh = 5.4 - (Math.abs(u) * 3.6) / w;
       for (let side of [-1, 1])
-        B(x + u, hh / 2, z + (side * l) / 2, 0.052, hh, 0.07, white);
+        if (!(side > 0 && Math.abs(u) < DOOR / 2))
+          B(x + u, hh / 2, z + (side * l) / 2, 0.052, hh, 0.07, white);
       B(x + u, hh, z, 0.052, 0.065, l, white);
     }
     for (let side of [-1, 1]) {
-      for (let j of [0.34, 1.65, 2.98, 4.15])
-        B(x, j, z + (side * l) / 2, j > 4 ? w * 0.69 : w, 0.066, 0.075, white);
+      for (let j of [0.34, 1.65, 2.98, 4.15]) {
+        if (side > 0 && j < DOOR_H) {
+          let seg = (w - DOOR) / 2;
+          B(x - DOOR / 2 - seg / 2, j, z + l / 2, seg, 0.066, 0.075, white);
+          B(x + DOOR / 2 + seg / 2, j, z + l / 2, seg, 0.066, 0.075, white);
+        } else
+          B(x, j, z + (side * l) / 2, j > 4 ? w * 0.69 : w, 0.066, 0.075, white);
+      }
       for (let k = -l / 2; k <= l / 2; k += 1)
         B(x + (side * w) / 2, 1.84, z + k, 0.06, 3.6, 0.06, white);
       for (let y of [0.3, 1.96, 3.22])
@@ -188,6 +199,9 @@ function farm(T) {
       B(x + (a * w) / 2, 1, z, 0.17, 0.17, l, white);
       B(x + a * 1.5, 1.8, z + l / 2, 0.2, 3.6, 0.2, metal);
     }
+    for (let a of [-1, 1])
+      B(x + (a * DOOR) / 2, DOOR_H / 2, z + l / 2, 0.1, DOOR_H, 0.14, metal);
+    B(x, DOOR_H, z + l / 2, DOOR + 0.2, 0.1, 0.14, metal);
     B(x, 5.4, z, 0.16, 0.16, l, metal);
     B(x, 3.62, z + l / 2, w, 0.15, 0.15, white);
     B(x, 3.2, z + l / 2, 3, 0.68, 0.18, id == "A" ? 0xe46630 : metal);
@@ -199,8 +213,11 @@ function farm(T) {
         B(q, 2.38, z + l / 2 + 0.25, 1.35, 0.15, 0.1, white, (i * pi) / 3);
     }
     part = id + "Roof";
-    for (let side of [-1, 1])
-      B(x, 1.92, z + (side * l) / 2, w, 3.36, 0.04, 0x759da5);
+    let segW = (w - DOOR) / 2;
+    B(x, 1.92, z - l / 2, w, 3.36, 0.04, 0x759da5);
+    B(x - DOOR / 2 - segW / 2, 1.92, z + l / 2, segW, 3.36, 0.04, 0x759da5);
+    B(x + DOOR / 2 + segW / 2, 1.92, z + l / 2, segW, 3.36, 0.04, 0x759da5);
+    B(x, (DOOR_H + 3.6) / 2, z + l / 2, DOOR, 3.6 - DOOR_H, 0.04, 0x759da5);
     for (let a of [-1, 1]) {
       B(x + (a * w) / 2, 1.84, z, 0.04, 3.55, l, 0x759da5);
       B(

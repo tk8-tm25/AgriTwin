@@ -69,7 +69,7 @@ ASSETS = {"/": ("farm.html", "text/html"), "/dashboard": ("index.html", "text/ht
           "/app.js": ("app.js", "text/javascript"),
           "/style.css": ("style.css", "text/css"), "/scene.js": ("scene.js", "text/javascript")}
 
-for asset in ("three.min.js", "farm-geometry.js", "farm-view.js"):
+for asset in ("three.min.js", "farm-geometry.js", "farm-view.js", "farm-dashboard.js"):
     ASSETS["/" + asset] = (asset, "text/javascript")
 ASSETS["/grass.jpg"] = ("grass.jpg", "image/jpeg")
 

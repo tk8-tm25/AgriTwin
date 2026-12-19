@@ -242,6 +242,308 @@
       th {
         color: #8ed6ca;
       }
+      #side {
+        position: absolute;
+        right: 22px;
+        top: 22px;
+        width: 295px;
+        max-height: 92vh;
+        overflow: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        z-index: 2;
+        scrollbar-width: thin;
+      }
+      #side aside {
+        position: static;
+        top: auto;
+        right: auto;
+        width: auto;
+        max-height: none;
+        overflow: visible;
+        padding: 13px 14px;
+        margin: 0;
+      }
+      #dash h3 {
+        font-size: 14px;
+        margin: 0 0 6px;
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 6px;
+        font-weight: 600;
+      }
+      #dash h3 small {
+        font-size: 11px;
+        color: #8ed6ca;
+        letter-spacing: 0;
+        text-align: right;
+      }
+      .dhead {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 8px;
+      }
+      .dhead h2 {
+        font-size: 17px;
+        margin: 2px 0 0;
+      }
+      .dpick {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      #dash select {
+        background: #0f2b36;
+        color: #dff6fb;
+        border: 1px solid #89dacc55;
+        border-radius: 3px;
+        padding: 3px 5px;
+        font: 12px "Microsoft YaHei", sans-serif;
+      }
+      .dmeta {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 6px;
+        margin: 5px 0;
+        font-size: 12px;
+        color: #9ccfc7;
+      }
+      .dpill {
+        padding: 2px 7px;
+        border-radius: 10px;
+        background: #69eed322;
+        border: 1px solid #69eed355;
+        color: #aef7ea;
+        font-size: 11px;
+      }
+      .dpill.manual {
+        background: #ffb34722;
+        border-color: #ffb34766;
+        color: #ffd08a;
+      }
+      .dalert {
+        margin: 6px 0 8px;
+        padding: 6px 9px;
+        border-radius: 3px;
+        background: #e4663022;
+        border: 1px solid #e4663066;
+        color: #ffc0a0;
+        font-size: 12px;
+        line-height: 1.6;
+      }
+      .dsec {
+        border-top: 1px solid #8bced22e;
+        padding-top: 8px;
+        margin-top: 8px;
+      }
+      .dsec:first-of-type {
+        border-top: 0;
+        padding-top: 0;
+        margin-top: 0;
+      }
+      .dmetrics {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 5px;
+      }
+      .dm {
+        background: #0d2631;
+        border: 1px solid #8bced226;
+        border-radius: 4px;
+        padding: 5px 7px 4px;
+        cursor: pointer;
+        min-width: 0;
+        overflow: hidden;
+      }
+      .dm.wide {
+        grid-column: span 2;
+      }
+      .dm b {
+        display: block;
+        font-size: 12px;
+        color: #93c8c0;
+        font-weight: 400;
+      }
+      .dm .v {
+        font-size: 18px;
+        font-weight: 700;
+        color: #eefcff;
+      }
+      .dm .v small {
+        font-size: 10px;
+        color: #8ed6ca;
+        font-weight: 400;
+        margin-left: 2px;
+      }
+      .dm.hot .v {
+        color: #ffb07a;
+      }
+      .dm.on {
+        border-color: #69eed3;
+        box-shadow:
+          0 0 0 1px #69eed355,
+          0 0 14px #69eed333;
+      }
+      .dm canvas {
+        display: block;
+        width: 100%;
+        height: 22px;
+      }
+      .ddevices {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 4px;
+        margin-top: 6px;
+      }
+      .ddev {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 4px;
+        background: #0d2631;
+        border: 1px solid #8bced226;
+        border-radius: 4px;
+        padding: 4px 7px;
+        font-size: 12px;
+        color: #bfe3dd;
+        cursor: pointer;
+        min-width: 0;
+      }
+      .ddev span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .ddev i {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #456;
+        display: inline-block;
+        margin-right: 5px;
+      }
+      .ddev.on {
+        background: #0f3a34;
+        border-color: #69eed388;
+        color: #d9fff8;
+      }
+      .ddev.on i {
+        background: #69eed3;
+        box-shadow: 0 0 8px #69eed3;
+      }
+      .ddev em {
+        font-style: normal;
+        font-size: 11px;
+        color: #8ed6ca;
+      }
+      .dact {
+        display: flex;
+        gap: 5px;
+        margin-top: 6px;
+      }
+      .dact button {
+        flex: 1;
+        padding: 5px 4px;
+        font-size: 12px;
+      }
+      .drow {
+        display: flex;
+        gap: 4px;
+        align-items: center;
+        margin-bottom: 5px;
+        flex-wrap: wrap;
+      }
+      .dtabs {
+        display: flex;
+        gap: 3px;
+        flex: 1 1 100%;
+      }
+      .dtabs button {
+        flex: 1;
+        padding: 4px 2px;
+        font-size: 11px;
+      }
+      #dChart {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 2.2 / 1;
+        background: #0d2631;
+        border: 1px solid #8bced226;
+        border-radius: 4px;
+      }
+      .dpeak {
+        font-size: 11px;
+        color: #a9d6cf;
+        line-height: 1.55;
+        margin-top: 4px;
+      }
+      .dnote {
+        margin: 6px 0 0;
+        font-size: 10px;
+        line-height: 1.45;
+        color: #6fa8a0;
+      }
+      #dpins {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        pointer-events: none;
+        z-index: 1;
+      }
+      .dpin-cluster {
+        position: absolute;
+        transform: translate(-50%, -100%);
+        background: #091d28d9;
+        border: 1px solid #6eead766;
+        border-left: 2px solid #6eead7;
+        border-radius: 5px;
+        padding: 5px 6px 6px;
+        backdrop-filter: blur(6px);
+        pointer-events: none;
+        width: 180px;
+      }
+      .dpin-cluster > b {
+        display: block;
+        font-size: 10px;
+        font-weight: 400;
+        color: #8ed6ca;
+        margin: 0 0 4px 2px;
+        letter-spacing: 0.5px;
+      }
+      .dpin-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 3px;
+      }
+      .dpin-grid span {
+        display: flex;
+        justify-content: space-between;
+        gap: 3px;
+        background: #0d2631;
+        border: 1px solid #8bced226;
+        border-radius: 3px;
+        padding: 2px 5px;
+        font-size: 11px;
+        color: #dff7fb;
+        white-space: nowrap;
+      }
+      .dpin-grid span:last-child:nth-child(odd) {
+        grid-column: span 2;
+      }
+      .dpin-grid span em {
+        font-style: normal;
+        color: #8ed6ca;
+      }
+      .dpin-grid span i {
+        font-style: normal;
+        font-weight: 600;
+        color: #eefcff;
+      }
       @media (max-width: 850px) {
         body {
           overflow: auto;
@@ -257,13 +559,23 @@
         header nav {
           margin-top: 2px;
         }
-        aside {
+        #side {
+          position: static;
+          width: 100%;
+          max-height: none;
+          overflow: visible;
+          margin-top: 56vh;
+        }
+        #side aside {
           position: relative;
           top: auto;
           right: auto;
           width: 100%;
           max-height: none;
           padding: 14px;
+        }
+        #dpins {
+          display: none;
         }
         canvas {
           position: absolute;
@@ -308,7 +620,65 @@
     <div id="warn">
       正在加载农场。若无法显示，请启用浏览器硬件加速或进入生菜温室控制。
     </div>
-    <aside id="panel"></aside>
+    <div id="dpins"></div>
+    <div id="side">
+      <aside id="dash">
+        <div class="dhead">
+          <div>
+            <small>温室实时联动 · A 智控棚</small>
+            <h2 id="dTitle">01 号温室 · A 区</h2>
+          </div>
+          <div class="dpick">
+            <select id="dHouse" aria-label="选择温室"></select>
+            <select id="dZone" aria-label="选择分区">
+              <option value="0">A 区</option>
+              <option value="1">B 区</option>
+              <option value="2">C 区</option>
+            </select>
+          </div>
+        </div>
+        <div class="dmeta">
+          <span id="dClock">—</span>
+          <button id="dMode" class="dpill" title="点击切换自动 / 手动">—</button>
+        </div>
+        <div id="dAlert" class="dalert" hidden></div>
+        <section class="dsec">
+          <h3>当前仪表盘 <small id="dOutside"></small></h3>
+          <div id="dMetrics" class="dmetrics"></div>
+          <div id="dDevices" class="ddevices"></div>
+          <div class="dact">
+            <button data-step="1">+1 h</button>
+            <button data-step="6">+6 h</button>
+            <button data-step="24">+24 h</button>
+            <button id="dRefresh" title="同步最新数据">⟳</button>
+          </div>
+          <p class="dnote">
+            3D 联动：温度→冷暖辉光 · 湿度→雾气结露 · 光照→昼夜日光 ·
+            CO₂→悬浮粒子 · 墒情→土壤深浅 · 设备→风机/滴灌/补光/卷帘 ·
+            告警→红色脉冲
+          </p>
+        </section>
+        <section class="dsec">
+          <h3>预测仪表盘 <small id="dRisk"></small></h3>
+          <div class="drow">
+            <div id="dMetricTabs" class="dtabs"></div>
+            <select id="dModel" aria-label="预测模型">
+              <option value="lstm">LSTM</option>
+              <option value="transformer">Transformer</option>
+              <option value="both">对比</option>
+            </select>
+            <select id="dHorizon" aria-label="预测时长">
+              <option value="6">6h</option>
+              <option value="12" selected>12h</option>
+              <option value="24">24h</option>
+            </select>
+          </div>
+          <canvas id="dChart" width="540" height="270"></canvas>
+          <div id="dPeak" class="dpeak"></div>
+        </section>
+      </aside>
+      <aside id="panel"></aside>
+    </div>
     <div id="help">拖动旋转 · 滚轮缩放 · 点击地标进入任务</div>
     <footer>
       <button onclick="home()">全场总览</button
@@ -321,10 +691,11 @@
       >
         切换棚膜</button
       ><button onclick="location.reload()">重置</button
-      ><button onclick="inside()">棚内巡查</button>
+      ><button onclick="inside()">棚内巡视</button>
     </footer>
     <script src="three.min.js"></script>
     <script src="farm-geometry.js"></script>
     <script src="farm-view.js"></script>
+    <script src="farm-dashboard.js"></script>
   </body>
 </html>

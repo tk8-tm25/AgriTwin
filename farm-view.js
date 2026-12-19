@@ -30,6 +30,8 @@ sun.shadow.bias = -0.00012;
 sun.shadow.normalBias = 0.018;
 ren.shadowMap.enabled = true;
 ren.shadowMap.type = T.PCFSoftShadowMap;
+ren.shadowMap.autoUpdate = false;
+ren.shadowMap.needsUpdate = true;
 scene.add(sun);
 scene.fog = new T.FogExp2(0xd2e1e5, 0.008);
 let grass = new T.TextureLoader().load("grass.jpg", () => update());
@@ -133,16 +135,166 @@ for (let m of root.children.slice()) {
   m.material.colorWrite = false;
   m.material.depthWrite = false;
 }
-let walk = false;
-function inside() {
-  go(2);
-  walk = true;
-  pitch = 0.06;
-  span = 6;
-  yaw = 0;
-  x = -8;
-  z = -4;
+let walk = false,
+  px = -8,
+  pz = 1.5,
+  eyeY = 1.8,
+  keys = new Set(),
+  lastT = 0,
+  lastView = "";
+
+const HOUSES = {
+  A: { x: -8, z: -5.5, w: 16, l: 15, door: 1.8 },
+  B: { x: 12, z: -5.5, w: 12, l: 15, door: 1.8 },
+};
+const BOXES = [],
+  CIRCLES = [];
+for (let id of ["A", "B"]) {
+  let h = HOUSES[id],
+    t = 0.1,
+    x1 = h.x - h.w / 2,
+    x2 = h.x + h.w / 2,
+    z1 = h.z - h.l / 2,
+    z2 = h.z + h.l / 2,
+    d = h.door / 2;
+  BOXES.push({ x1: x1 - t, x2: x1 + t, z1: z1 - t, z2: z2 + t });
+  BOXES.push({ x1: x2 - t, x2: x2 + t, z1: z1 - t, z2: z2 + t });
+  BOXES.push({ x1: x1 - t, x2: x2 + t, z1: z1 - t, z2: z1 + t });
+  BOXES.push({ x1: x1 - t, x2: h.x - d, z1: z2 - t, z2: z2 + t });
+  BOXES.push({ x1: h.x + d, x2: x2 + t, z1: z2 - t, z2: z2 + t });
+  for (let j = -h.w / 2 + 1; j < h.w / 2; j += 2)
+    BOXES.push({
+      x1: h.x + j - 0.51,
+      x2: h.x + j + 0.51,
+      z1: h.z - (h.l - 2) / 2,
+      z2: h.z + (h.l - 2) / 2,
+    });
+}
+CIRCLES.push({ x: -13, z: 12, r: 1.75 }, { x: -9, z: 12, r: 1.75 });
+BOXES.push({ x1: -7, x2: -5, z1: 11, z2: 13 });
+BOXES.push({ x1: 9.5, x2: 20.5, z1: 8.5, z2: 15.5 });
+BOXES.push({ x1: -20.6, x2: -19.4, z1: -0.4, z2: 0.4 });
+for (let j = 0; j < 4; j++)
+  BOXES.push({
+    x1: -23 + j * 1.6 - 0.6,
+    x2: -23 + j * 1.6 + 0.6,
+    z1: -12.5,
+    z2: -3.5,
+  });
+const RADIUS = 0.22;
+function hit(x, z) {
+  if (x < -25 || x > 25 || z < -17 || z > 17) return true;
+  for (let b of BOXES) {
+    let cx = Math.max(b.x1, Math.min(x, b.x2)),
+      cz = Math.max(b.z1, Math.min(z, b.z2));
+    if ((x - cx) ** 2 + (z - cz) ** 2 < RADIUS * RADIUS) return true;
+  }
+  for (let c of CIRCLES) {
+    let rr = RADIUS + c.r;
+    if ((x - c.x) ** 2 + (z - c.z) ** 2 < rr * rr) return true;
+  }
+  return false;
+}
+function floorY(x, z) {
+  for (let id of ["A", "B"]) {
+    let h = HOUSES[id];
+    if (Math.abs(x - h.x) < h.w / 2 && Math.abs(z - h.z) < h.l / 2)
+      return 0.18;
+  }
+  return 0;
+}
+function locName() {
+  for (let [name, h] of [
+    ["A 智控棚 · 棚内", HOUSES.A],
+    ["B 对照棚 · 棚内", HOUSES.B],
+  ])
+    if (Math.abs(px - h.x) < h.w / 2 && Math.abs(pz - h.z) < h.l / 2)
+      return name;
+  if (px < -17 && pz < -3) return "试验田";
+  if (pz > 7 && px < -4) return "灌溉站";
+  if (px > 9 && pz > 8) return "控制中心";
+  if (Math.abs(px + 20) < 2 && Math.abs(pz) < 2) return "气象站";
+  return "农场室外";
+}
+function updateHelp() {
+  let help = document.getElementById("help");
+  if (help)
+    help.textContent = walk
+      ? "WASD 移动 · 拖动转向 · Shift 加速 · 1/2/3 切换 · Esc 退出"
+      : "拖动旋转 · 滚轮缩放 · 点击地标进入任务";
+}
+function teleport(where) {
+  if (where === "A" || where === "B") {
+    let h = HOUSES[where];
+    px = h.x;
+    pz = h.z + h.l / 2 - 0.5;
+    yaw = 0;
+    pitch = 0;
+    eyeY = 1.8;
+  } else {
+    px = 3;
+    pz = 9.5;
+    yaw = 0;
+    pitch = 0;
+    eyeY = 1.62;
+  }
+  updateHelp();
   update();
+}
+function enterWalk(where = "A") {
+  walk = true;
+  step = -1;
+  keys.clear();
+  document.activeElement?.blur();
+  teleport(where);
+  draw();
+  lastT = performance.now();
+  requestAnimationFrame(tick);
+}
+function inside() {
+  enterWalk("A");
+}
+function exitWalk() {
+  if (!walk) return;
+  walk = false;
+  keys.clear();
+  home();
+}
+function tick(t) {
+  if (!walk) return;
+  let dt = (t - lastT) / 1000;
+  lastT = t;
+  if (!(dt > 0) || dt > 0.1) dt = 0.016;
+  window.dashAnimate?.(dt, t / 1000);
+  if (keys.has("ArrowLeft")) yaw += 1.9 * dt;
+  if (keys.has("ArrowRight")) yaw -= 1.9 * dt;
+  if (keys.has("ArrowUp")) pitch = Math.max(-1.1, pitch - 1.3 * dt);
+  if (keys.has("ArrowDown")) pitch = Math.min(1.1, pitch + 1.3 * dt);
+  let f = 0,
+    s = 0;
+  if (keys.has("KeyW")) f += 1;
+  if (keys.has("KeyS")) f -= 1;
+  if (keys.has("KeyD")) s += 1;
+  if (keys.has("KeyA")) s -= 1;
+  if (f || s) {
+    let speed = keys.has("ShiftLeft") || keys.has("ShiftRight") ? 4.4 : 2.3,
+      n = Math.hypot(f, s),
+      sn = Math.sin(yaw),
+      cs = Math.cos(yaw),
+      dx = ((-sn * f + cs * s) / n) * speed * dt,
+      dz = ((-cs * f - sn * s) / n) * speed * dt;
+    if (!hit(px + dx, pz)) px += dx;
+    if (!hit(px, pz + dz)) pz += dz;
+  }
+  let target = floorY(px, pz) + 1.62;
+  eyeY += (target - eyeY) * Math.min(1, dt * 9);
+  update();
+  let wl = document.getElementById("wloc");
+  if (wl && wl.dataset.loc !== locName()) {
+    wl.dataset.loc = locName();
+    wl.textContent = locName();
+  }
+  requestAnimationFrame(tick);
 }
 let sites = [
   [
@@ -220,22 +372,25 @@ function update() {
     h = viewHeight(),
     side = gutter();
   ren.setSize(w, h);
-  let dist = span * 1.25;
   cam.aspect = w / h;
   cam.setViewOffset(w, h, side / 2, 0, w, h);
-  cam.position.set(
-    x + dist * Math.sin(yaw) * Math.cos(pitch),
-    1 + dist * Math.sin(pitch),
-    z + dist * Math.cos(yaw) * Math.cos(pitch),
-  );
-  cam.lookAt(x, 1, z);
+  cam.fov = walk ? 68 : 43;
   if (walk) {
-    cam.position.set(-8, 1.4, 1.45 - (6 - span) * 1.65);
+    let cp = Math.cos(pitch);
+    cam.position.set(px, eyeY, pz);
     cam.lookAt(
-      -8 - 5 * Math.sin(yaw),
-      1.4 - 4 * Math.sin(pitch),
-      cam.position.z - 5 * Math.cos(yaw),
+      px - Math.sin(yaw) * cp,
+      eyeY - Math.sin(pitch),
+      pz - Math.cos(yaw) * cp,
     );
+  } else {
+    let dist = span * 1.25;
+    cam.position.set(
+      x + dist * Math.sin(yaw) * Math.cos(pitch),
+      1 + dist * Math.sin(pitch),
+      z + dist * Math.cos(yaw) * Math.cos(pitch),
+    );
+    cam.lookAt(x, 1, z);
   }
   cam.updateProjectionMatrix();
   root.children.forEach((m) => {
@@ -246,13 +401,20 @@ function update() {
       m.position.x = -16 * (1 - shade / 100);
     }
   });
+  let view = roof + "|" + shade;
+  if (view !== lastView) {
+    lastView = view;
+    ren.shadowMap.needsUpdate = true;
+  }
   ren.render(scene, cam);
+  window.dashPins?.(w, h);
   sites.forEach(([n, a, b, c], i) => {
     let p = new T.Vector3(a, b + 1 + (i == 5 ? 4 : 0), c).project(cam);
     Object.assign(tags[i].style, {
       left: ((p.x + 1) * w) / 2 + "px",
       top: ((1 - p.y) * h) / 2 + "px",
       display:
+        !walk &&
         step < 0 &&
         p.x < 1 - (2 * gutter()) / w &&
         p.y < 0.98 &&
@@ -265,22 +427,31 @@ function update() {
 }
 function home() {
   walk = false;
+  keys.clear();
   step = -1;
   x = z = 0;
   yaw = 0.36;
   pitch = 0.53;
-  span = Math.max(36, (63 * viewHeight()) / (innerWidth - gutter()));
+  span = Math.max(
+    36,
+    Math.min(76, (63 * viewHeight()) / (innerWidth - gutter())),
+  );
+  updateHelp();
   draw();
 }
 function topview() {
   home();
   pitch = 1.57;
   yaw = 0;
-  span = Math.max(45, (61 * viewHeight()) / (innerWidth - gutter()));
+  span = Math.max(
+    45,
+    Math.min(86, (61 * viewHeight()) / (innerWidth - gutter())),
+  );
   update();
 }
 function go(i) {
   walk = false;
+  keys.clear();
   step = i;
   msg = "";
   x = sites[i][1];
@@ -289,8 +460,9 @@ function go(i) {
   pitch = 0.54;
   span = Math.max(
     [15, 18, 25, 25, 16, 16][i],
-    (32 * viewHeight()) / (innerWidth - gutter()),
+    Math.min(42, (32 * viewHeight()) / (innerWidth - gutter())),
   );
+  updateHelp();
   draw();
 }
 function act(v) {
@@ -325,6 +497,20 @@ function act(v) {
   draw();
 }
 function draw() {
+  if (walk) {
+    panel.innerHTML =
+      '<small>自由巡视模式</small><h2>棚内自由巡视</h2>' +
+      '<div id="result"><b id="wloc">' +
+      locName() +
+      "</b><br>W A S D 移动　Shift 加速<br>鼠标拖动 / ← → 转向<br>1 A 棚　2 B 棚　3 室外<br>Esc 退出巡视</div>" +
+      '<div id="action"><button onclick="teleport(\'A\')">A 智控棚</button>' +
+      '<button onclick="teleport(\'B\')">B 对照棚</button>' +
+      '<button onclick="teleport(\'out\')">室外</button></div>' +
+      '<button class="on" id="next" onclick="exitWalk()">退出巡视</button>';
+    focusSide();
+    update();
+    return;
+  }
   let i = step,
     s = sites[i],
     a = 30 + heat,
@@ -358,7 +544,7 @@ function draw() {
     nav +
     "</div>" +
     (i < 0
-      ? '<h2>高温来临前的巡棚</h2><p>先排查异常读数，再对比两座温室的遮阳效果，最后修复滴灌并验证出水量。</p><div id="result">场地　54 × 38 m<br>A 棚　16 × 15 m<br>B 棚　12 × 15 m<br>棚顶高　5.4 m</div><p>① 气象站 → ② 控制中心<br>③ 智控棚 → ④ 对照棚<br>⑤ 灌溉站 → ⑥ 试验田</p>'
+      ? '<h2>高温来临前的巡棚</h2><p>先排查异常读数，再对比两座温室的遮阳效果，最后修复滴灌并验证出水量。</p><div id="result">场地　54 × 38 m<br>A 棚　16 × 15 m<br>B 棚　12 × 15 m<br>棚顶高　5.4 m</div><p>① 气象站 → ② 控制中心<br>③ 智控棚 → ④ 对照棚<br>⑤ 灌溉站 → ⑥ 试验田<br>自由巡视：点「棚内巡视」，WASD 在棚内行走</p>'
       : "<h2>" +
         s[4] +
         "</h2><small>" +
@@ -418,33 +604,70 @@ function draw() {
   replay.textContent = "查看 WUR 番茄实测对照";
   replay.onclick = showReplay;
   panel.append(replay);
+  focusSide();
   update();
+}
+function focusSide() {
+  const side = document.getElementById("side");
+  if (side) side.scrollTop = walk || step >= 0 ? Math.max(0, panel.offsetTop - 12) : 0;
 }
 let el = ren.domElement,
   drag;
 el.onpointerdown = (e) => {
+  if (e.pointerType === "mouse" && e.button !== 0) return;
   drag = e;
-  el.setPointerCapture(e.pointerId);
+  el.setPointerCapture?.(e.pointerId);
 };
 el.onpointermove = (e) => {
-  if (drag) {
-    yaw -= (e.clientX - drag.clientX) * 0.008;
-    pitch = Math.max(
-      walk ? -0.85 : 0.08,
-      Math.min(1.57, pitch + (e.clientY - drag.clientY) * 0.006),
-    );
-    drag = e;
-    update();
+  if (!drag) return;
+  if (e.pointerType === "mouse" && !(e.buttons & 1)) {
+    drag = null;
+    return;
   }
-};
-el.onpointerup = el.onpointercancel = () => (drag = null);
-el.onwheel = (e) => {
-  span = Math.max(
-    walk ? 0 : 7,
-    Math.min(walk ? 6 : 140, span * Math.exp(e.deltaY * 0.001)),
+  yaw -= (e.clientX - drag.clientX) * (walk ? 0.005 : 0.008);
+  pitch = Math.max(
+    walk ? -1.1 : 0.08,
+    Math.min(
+      walk ? 1.1 : 1.57,
+      pitch + (e.clientY - drag.clientY) * (walk ? 0.004 : 0.006),
+    ),
   );
+  drag = e;
   update();
 };
+el.onpointerup = el.onpointercancel = el.onlostpointercapture = () =>
+  (drag = null);
+addEventListener("pointerup", () => (drag = null));
+el.onwheel = (e) => {
+  if (walk) return;
+  span = Math.max(7, Math.min(140, span * Math.exp(e.deltaY * 0.001)));
+  update();
+};
+addEventListener("keydown", (e) => {
+  if (!walk) return;
+  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName || "")) return;
+  if (
+    [
+      "KeyW",
+      "KeyA",
+      "KeyS",
+      "KeyD",
+      "ArrowUp",
+      "ArrowDown",
+      "ArrowLeft",
+      "ArrowRight",
+      "Space",
+    ].includes(e.code)
+  )
+    e.preventDefault();
+  if (e.code === "Escape") return exitWalk();
+  if (e.code === "Digit1") return teleport("A");
+  if (e.code === "Digit2") return teleport("B");
+  if (e.code === "Digit3") return teleport("out");
+  keys.add(e.code);
+});
+addEventListener("keyup", (e) => keys.delete(e.code));
+addEventListener("blur", () => keys.clear());
 onresize = () => update();
 home();
 document.getElementById("warn").hidden = true;
