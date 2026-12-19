@@ -85,9 +85,10 @@
         content: "";
         position: absolute;
         top: 100%;
-        left: 48%;
-        height: 16px;
+        left: 50%;
+        height: var(--stem, 16px);
         border-left: 2px solid #fff;
+        transform: translateX(-1px);
       }
       footer {
         bottom: 20px;
@@ -181,10 +182,11 @@
       .tag:before {
         content: "";
         position: absolute;
-        bottom: -21px;
-        left: calc(48% - 3px);
+        bottom: calc(-1 * var(--stem, 16px) - 8px);
+        left: 50%;
         width: 8px;
         height: 8px;
+        margin-left: -4px;
         background: #aff;
         border-radius: 50%;
         box-shadow: 0 0 12px cyan;
@@ -262,8 +264,45 @@
         width: auto;
         max-height: none;
         overflow: visible;
-        padding: 13px 14px;
+        padding: 9px 11px 11px;
         margin: 0;
+      }
+      #side.hidden {
+        display: none;
+      }
+      .foldtog {
+        width: 100%;
+        display: block;
+        text-align: left;
+        padding: 4px 8px;
+        margin: 0 0 8px;
+        font-size: 11px;
+        font-weight: 600;
+        color: #8ed6ca;
+        background: #0d2631;
+        border: 1px solid #8bced22e;
+        border-radius: 3px;
+        cursor: pointer;
+        letter-spacing: 0.5px;
+      }
+      .foldtog::after {
+        content: "▾";
+        float: right;
+        font-size: 10px;
+        color: #6fb9b0;
+      }
+      .foldtog:hover {
+        background: #123340;
+        color: #d9fff8;
+      }
+      .foldable.collapsed .foldtog {
+        margin-bottom: 0;
+      }
+      .foldable.collapsed .foldtog::after {
+        content: "▸";
+      }
+      .foldable.collapsed > div {
+        display: none;
       }
       #dash h3 {
         font-size: 14px;
@@ -324,6 +363,124 @@
         background: #ffb34722;
         border-color: #ffb34766;
         color: #ffd08a;
+      }
+      .dtime {
+        margin: 6px 0 8px;
+        padding: 7px 9px 8px;
+        background: linear-gradient(140deg, #0b2531, #123746);
+        border: 1px solid #8bced233;
+        border-radius: 5px;
+      }
+      .dclockrow {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .dclockrow #dClock {
+        flex: 1;
+        font: 700 15px "Consolas", "Microsoft YaHei", monospace;
+        letter-spacing: 0.3px;
+        color: #eafdff;
+        white-space: nowrap;
+      }
+      .dphase {
+        font-size: 12px;
+        color: #ffd98a;
+        white-space: nowrap;
+      }
+      #dPhaseIcon {
+        font-size: 15px;
+      }
+      #dPhaseName {
+        font-size: 11px;
+        color: #9ccfc7;
+      }
+      .dtrack {
+        position: relative;
+        height: 7px;
+        margin: 8px 0 1px;
+        border-radius: 4px;
+        background: linear-gradient(
+          90deg,
+          #14243a 0%,
+          #1b3550 19%,
+          #e79a5c 27%,
+          #ffd98a 38%,
+          #9adcf5 50%,
+          #ffd98a 62%,
+          #e0794a 74%,
+          #1b3550 82%,
+          #14243a 100%
+        );
+      }
+      .dtrack i {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        border-radius: 4px;
+        background: linear-gradient(90deg, #69eed388, #ffe48a55);
+        pointer-events: none;
+      }
+      .dtrack b {
+        position: absolute;
+        top: 50%;
+        left: 0;
+        width: 10px;
+        height: 10px;
+        margin: -5px 0 0 -5px;
+        border-radius: 50%;
+        background: #fff6c8;
+        border: 2px solid #0b2531;
+        box-shadow: 0 0 8px #ffe48a;
+        pointer-events: none;
+      }
+      .dtrack b.night {
+        background: #cfe4ff;
+        box-shadow: 0 0 8px #9fc8ff;
+      }
+      .dtrack.live b {
+        animation: dpulse 1.4s ease-in-out infinite;
+      }
+      @keyframes dpulse {
+        50% {
+          box-shadow: 0 0 0 4px #ffe48a44, 0 0 13px #ffe48a;
+        }
+      }
+      .dticks {
+        display: flex;
+        justify-content: space-between;
+        font-size: 9px;
+        color: #6fa8a0;
+        padding: 0 1px;
+      }
+      .dtimebar {
+        display: flex;
+        gap: 5px;
+        margin-top: 7px;
+      }
+      #dPlay {
+        flex: 1.15;
+        padding: 5px 6px;
+        font-size: 12px;
+        font-weight: 600;
+        background: #0f2a36;
+        border: 1px solid #8bced244;
+        color: #b9e9e2;
+      }
+      #dPlay:hover {
+        background: #15414a;
+        color: #e9fffb;
+      }
+      #dPlay.playing {
+        background: #0f5f52;
+        border-color: #69eed388;
+        color: #dcfff7;
+        box-shadow: 0 0 12px #69eed333;
+      }
+      #dSpeed {
+        flex: 1;
+        min-width: 0;
       }
       .dalert {
         margin: 6px 0 8px;
@@ -495,54 +652,133 @@
         pointer-events: none;
         z-index: 1;
       }
-      .dpin-cluster {
+      .ztag {
         position: absolute;
         transform: translate(-50%, -100%);
-        background: #091d28d9;
-        border: 1px solid #6eead766;
-        border-left: 2px solid #6eead7;
-        border-radius: 5px;
-        padding: 5px 6px 6px;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 2px;
+        padding: 5px 7px 5px;
+        border: 1px solid #7dffd6;
+        border-radius: 10px;
+        background: linear-gradient(160deg, #0d6b55ee, #095244ee);
+        color: #ffffff;
+        font: 12px "Microsoft YaHei", sans-serif;
+        white-space: nowrap;
+        cursor: pointer;
+        pointer-events: auto;
+        box-shadow:
+          0 6px 18px #062a2273,
+          0 0 0 3px #0c6b5240;
         backdrop-filter: blur(6px);
-        pointer-events: none;
-        width: 180px;
       }
-      .dpin-cluster > b {
+      .ztag.off {
+        display: none !important;
+      }
+      .zt-h {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+      .ztag b {
+        font-weight: 700;
+        font-size: 12px;
+        color: #b8ffe9;
+      }
+      .zt-dot {
+        display: none;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: #ff8f5e;
+        box-shadow: 0 0 8px #ff8f5e;
+      }
+      .ztag.hot {
+        border-color: #ffb08a;
+        background: linear-gradient(160deg, #5c3123ee, #3f241bee);
+      }
+      .ztag.hot .zt-dot {
         display: block;
+        animation: zblink 1.1s ease-in-out infinite;
+      }
+      .ztag.hot b {
+        color: #ffd7b0;
+      }
+      @keyframes zblink {
+        50% {
+          opacity: 0.3;
+        }
+      }
+      .zt-t {
+        font-size: 15px;
+        font-weight: 700;
+        color: #ffffff;
+        line-height: 1.05;
+      }
+      .zt-t small {
         font-size: 10px;
         font-weight: 400;
         color: #8ed6ca;
-        margin: 0 0 4px 2px;
-        letter-spacing: 0.5px;
+        margin-left: 1px;
       }
-      .dpin-grid {
+      .zt-g {
         display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 3px;
+        grid-template-columns: repeat(2, auto);
+        gap: 1px 6px;
+        font-size: 10px;
+        color: #8fd3c7;
       }
-      .dpin-grid span {
-        display: flex;
-        justify-content: space-between;
-        gap: 3px;
-        background: #0d2631;
-        border: 1px solid #8bced226;
-        border-radius: 3px;
-        padding: 2px 5px;
-        font-size: 11px;
-        color: #dff7fb;
-        white-space: nowrap;
-      }
-      .dpin-grid span:last-child:nth-child(odd) {
-        grid-column: span 2;
-      }
-      .dpin-grid span em {
-        font-style: normal;
-        color: #8ed6ca;
-      }
-      .dpin-grid span i {
+      .zt-g i {
         font-style: normal;
         font-weight: 600;
-        color: #eefcff;
+        color: #e4fbfd;
+      }
+      .ztag::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: 100%;
+        width: 2px;
+        height: var(--cl, 24px);
+        background: linear-gradient(#7dffd6, #7dffd600);
+        transform: translateX(-50%);
+      }
+      .ztag::before {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: 100%;
+        width: 8px;
+        height: 8px;
+        margin: var(--cl, 24px) 0 0 -5px;
+        border-radius: 50%;
+        background: #0c6b52;
+        border: 2px solid #b8ffe9;
+        box-shadow: 0 0 10px #5fffc9;
+      }
+      .ztag:hover {
+        filter: brightness(1.12);
+      }
+      .ztag.active {
+        border-color: #fff6a8;
+        box-shadow:
+          0 0 0 2px #fff6a866,
+          0 6px 20px #062a2273;
+      }
+      .ztag.active b,
+      .ztag.active .zt-t {
+        color: #fff6a8;
+      }
+      .ztag.focus .zt-h b::after {
+        content: " · 当前";
+        font-size: 9px;
+        font-weight: 400;
+        color: #fff6a8;
+      }
+      #panelBox[hidden] {
+        display: none;
       }
       @media (max-width: 850px) {
         body {
@@ -607,25 +843,17 @@
   </head>
   <body>
     <div id="labels"></div>
-    <header>
-      <small>AgriTwin / 温室数字孪生演示</small><br /><strong
-        >青禾番茄农场</strong
-      >
-      <nav>
-        <a href="/dashboard">生菜温室控制</a>　<a href="/chronos_wur/index.html"
-          >Chronos 回放 ↗</a
-        >
-      </nav>
-    </header>
     <div id="warn">
       正在加载农场。若无法显示，请启用浏览器硬件加速或进入生菜温室控制。
     </div>
     <div id="dpins"></div>
     <div id="side">
-      <aside id="dash">
+      <aside id="dash" class="foldable">
+        <button class="foldtog" id="dashTog" type="button">仪表盘</button>
+        <div id="dashBody">
         <div class="dhead">
           <div>
-            <small>温室实时联动 · A 智控棚</small>
+            <small>温室实时联动 · 三棚九区</small>
             <h2 id="dTitle">01 号温室 · A 区</h2>
           </div>
           <div class="dpick">
@@ -634,12 +862,38 @@
               <option value="0">A 区</option>
               <option value="1">B 区</option>
               <option value="2">C 区</option>
+              <option value="all">全部</option>
             </select>
           </div>
         </div>
-        <div class="dmeta">
-          <span id="dClock">—</span>
-          <button id="dMode" class="dpill" title="点击切换自动 / 手动">—</button>
+        <div class="dtime">
+          <div class="dclockrow">
+            <span id="dPhaseIcon" class="dphase" title="时段">☀</span>
+            <b id="dClock">—</b>
+            <span id="dPhaseName" class="dphase">—</span>
+            <button
+              id="dMode"
+              class="dpill"
+              title="点击切换自动 / 手动"
+            >
+              —
+            </button>
+          </div>
+          <div class="dtrack" id="dTrack" title="一天 24 小时 · 标记为当前时刻">
+            <i id="dTrackFill"></i><b id="dTrackDot"></b>
+          </div>
+          <div class="dticks">
+            <span>0</span><span>6</span><span>12</span><span>18</span
+            ><span>24</span>
+          </div>
+          <div class="dtimebar">
+            <button id="dPlay" type="button">▶ 时间流动</button>
+            <select id="dSpeed" aria-label="时间流速">
+              <option value="2400">慢 · 2.4 s/时</option>
+              <option value="1200" selected>中 · 1.2 s/时</option>
+              <option value="600">快 · 0.6 s/时</option>
+            </select>
+          </div>
         </div>
         <div id="dAlert" class="dalert" hidden></div>
         <section class="dsec">
@@ -653,7 +907,8 @@
             <button id="dRefresh" title="同步最新数据">⟳</button>
           </div>
           <p class="dnote">
-            3D 联动：温度→冷暖辉光 · 湿度→雾气结露 · 光照→昼夜日光 ·
+            时间流动：按设定流速逐时推进，数据、曲线与 3D 场景同步刷新。3D
+            联动：温度→冷暖辉光 · 湿度→雾气结露 · 光照→昼夜日光 ·
             CO₂→悬浮粒子 · 墒情→土壤深浅 · 设备→风机/滴灌/补光/卷帘 ·
             告警→红色脉冲
           </p>
@@ -676,10 +931,14 @@
           <canvas id="dChart" width="540" height="270"></canvas>
           <div id="dPeak" class="dpeak"></div>
         </section>
+        </div>
       </aside>
-      <aside id="panel"></aside>
+      <aside id="panelBox" class="foldable" hidden>
+        <button class="foldtog" id="panelTog" type="button">棚内巡视</button>
+        <div id="panel"></div>
+      </aside>
     </div>
-    <div id="help">拖动旋转 · 滚轮缩放 · 点击地标进入任务</div>
+    <div id="help">拖动旋转 · 滚轮缩放 · 点击区域标签聚焦 · 「棚内巡视」进入大棚</div>
     <footer>
       <button onclick="home()">全场总览</button
       ><button onclick="topview()">俯视布局</button
@@ -691,7 +950,8 @@
       >
         切换棚膜</button
       ><button onclick="location.reload()">重置</button
-      ><button onclick="inside()">棚内巡视</button>
+      ><button onclick="inside()">棚内巡视</button
+      ><button id="sideTog" onclick="toggleSide()">收起面板</button>
     </footer>
     <script src="three.min.js"></script>
     <script src="farm-geometry.js"></script>
