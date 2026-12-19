@@ -1,4 +1,5 @@
 import random
+from equipment import adjust_samples, record_probes
 from engine import Cleaner, Controller, DEFAULT, IDLE, initial, row, step, weather
 
 def usage(action):
@@ -22,6 +23,7 @@ class Bed:
         self.history = []
         self.auto = True
         self.manual = IDLE
+        self.faults = {}
         self.seed = seed
         self.hour = -1
         for _ in range(48):
@@ -37,7 +39,16 @@ class Bed:
         return self.controller.decide(self.cleaner.state, self.hour + 1, self.rules, predictor)
 
     def advance(self, optimized=True, fault=""):
-        action = self.plan(optimized)
+        command = self.plan(optimized)
+        action = list(command)
+        feedback = list(command)
+        for i, requested in enumerate(command):
+            failure = self.faults.get(str(9 + i))
+            if failure == "timeout":
+                feedback[i] = None
+                action[i] = self.history[-1]["controls"][i]
+            elif failure == "mismatch":
+                action[i] = feedback[i] = 1 - requested
         self.hour += 1
         rng = random.Random(self.seed + self.zone * 100000 + self.hour)
         outside = weather(self.hour)
@@ -47,8 +58,16 @@ class Bed:
             raw[1] = None
         if fault == "bias" or self.hour % 59 == 39:
             raw[0] += 9
-        clean, events = self.cleaner.update(raw, outside, action)
+        # Physical lower limit for synthetic light readings after noise.
+        raw[2] = max(0., raw[2])
+        valid, issues, reference = adjust_samples(self, raw)
+        clean, events = self.cleaner.update(valid, outside, action)
+        events = [(field, issues.get(field, reason)) for field, reason in events]
         record = row(self.hour, self.state, action, raw, clean, events)
+        record["reference"] = reference
+        record["command"] = command
+        record["feedback"] = feedback
+        record_probes(self, record)
         record["usage"] = usage(action)
         record["alerts"] = alarms(clean, self.rules)
         record["auto"] = self.auto and optimized

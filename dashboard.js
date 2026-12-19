@@ -45,5 +45,5 @@ function plotFarm(){
   line('airLine',times,{'棚内':local.map(r=>r.clean[0]),'室外':data.history.slice(-24).map(r=>r.outside[0])},'°C')
 }
 document.addEventListener('farmupdate',e=>{
-  if(data && !busy && e.detail.hour>data.hour)request()
+  if(typeof data!=='undefined' && data && !busy && e.detail.hour>data.hour)request()
 })

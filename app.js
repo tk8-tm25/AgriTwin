@@ -59,9 +59,16 @@ function render(){
   $('clock').textContent='仿真时间　'+last.time.replace('T',' ')+'　·　按步推进'
   $('zone').textContent=zones[zone]
   $('notice').textContent=data.alerts.length?'当前告警　'+data.alerts.join(' · '):''
+  const equipment=data.monitor.devices.filter(d=>d.zone==='ABC'[zone])
+  const issues=equipment.filter(d=>d.status)
+  $('hardwareLink').hidden=!issues.length
+  if(issues.length){
+    $('hardwareLink').href=portal.scoped('/alerts?device='+issues[0].sensor+'#equipment')
+    $('hardwareLink').textContent='设备异常 · '+issues.map(d=>d.sensor+' '+d.status).join('、')+'　查看巡检 →'
+  }
   $('outside').textContent='室外 '+fmt(last.outside[0])+' °C　'+fmt(last.outside[1])+'% RH'
   buttons('zones',zones,zone,selectZone)
-  $('metrics').innerHTML=names.map((name,i)=>'<button class="'+(i===metric?'active':'')+'">'+name+
+  $('metrics').innerHTML=names.map((name,i)=>'<button class="'+(i===metric?'active':'')+'">'+name+(equipment[i].status?' · 估计值':'')+
     '<br><b>'+fmt(last.clean[i],i)+'</b> '+units[i]+'<canvas width="180" height="70"></canvas></button>').join('')
   Array.from($('metrics').children).forEach((button,i)=>{
     button.onclick=()=>{
@@ -92,7 +99,7 @@ function render(){
   })
   buttons('mode',['自动','手动'],data.auto?0:1,i=>{if(i!==Number(!data.auto))request('mode')})
   $('devices').innerHTML=devices.map((name,i)=>'<div class="device"><em>'+['✣','♧','☀','▤'][i]+
-    '</em><div>'+name+'</div><span>'+(data.action[i]?'已开启':'已关闭')+'</span><button role="switch" aria-label="'+name+
+    '</em><div>'+name+'</div><span>'+(equipment[9+i].status || (data.action[i]?'已开启':'已关闭'))+'</span><button role="switch" aria-label="'+name+
     '" aria-checked="'+!!data.action[i]+'" class="'+(data.action[i]?'on':'')+'" '+(data.auto?'disabled':'')+'></button></div>').join('')
   $('devices').querySelectorAll('button').forEach((button,index)=>button.onclick=()=>request('switch',{index}))
   $('policy').textContent=data.auto?'LSTM 预测控制 · 自动优化通风与灌溉，最短启停间隔 2 小时。':'手动模式 · 开关指令在下一仿真小时生效。'
@@ -296,11 +303,26 @@ function ensureSession(){
 function renderChat(){
   const s=cur()||{messages:[]}
   $('chat').replaceChildren()
-  for(const m of s.messages)ch(m.role,m.content,m.role==='assistant')
+  for(const m of s.messages)ch(m.role,m.content,m.role==='assistant',m)
   if(!s.messages.length){
     const tip=document.createElement('div')
-    tip.className='hint';tip.textContent='点击「导入当前情况」或直接输入问题开始对话。'
+    tip.className='hint'
+    tip.textContent='可直接提问，Agent 会自主读取实时监测、设备巡检并调用 LSTM/Transformer 进行预测分析。'
     $('chat').appendChild(tip)
+    const chips=document.createElement('div')
+    chips.className='quickChips'
+    for(const q of [
+      '分析当前三区实时风险与异常设备',
+      '预测当前分区未来 12 小时走势，必要时给出调控建议',
+      '如果今晚室外降温 5 °C 且阴雨 80%，当前分区会怎样？'
+    ]){
+      const btn=document.createElement('button')
+      btn.type='button'
+      btn.textContent=q
+      btn.onclick=()=>{$('prompt').value=q;send()}
+      chips.appendChild(btn)
+    }
+    $('chat').appendChild(chips)
   }
   $('chat').scrollTop=$('chat').scrollHeight
 }
@@ -319,11 +341,113 @@ function clearChat(){
   try{localStorage.removeItem(CHAT_KEY)}catch(_){}
   chatTip('全部对话已清空。')
 }
-function ch(role,text,isMd){
+async function applyProposal(proposal, card, btn){
+  if(proposal.applied || btn.disabled)return
+  btn.disabled=true
+  btn.textContent='执行中…'
+  try{
+    const targetHouse=proposal.house || portal.house
+    const targetZone=Number.isInteger(proposal.zone)?proposal.zone:zone
+    let hourVal=data?.hour
+    if(targetHouse!==portal.house || hourVal==null){
+      const monRes=await fetch('/monitor?house='+encodeURIComponent(targetHouse))
+      if(!monRes.ok)throw Error('无法获取目标温室状态')
+      hourVal=(await monRes.json()).hour
+    }
+    const payload={
+      op:'apply_proposal',
+      house:targetHouse,
+      zone:targetZone,
+      hour:hourVal,
+      shift:tab==='lab'?+$('shift').value:0,
+      rain:tab==='lab'?+$('rain').value:0,
+      action_type:proposal.action_type
+    }
+    if(proposal.controls)payload.controls=proposal.controls
+    if(proposal.rules)payload.rules=proposal.rules
+    const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+    if(!res.ok)throw Error('参数校验失败或服务异常')
+    const result=await res.json()
+    if(result.stale){
+      if(targetHouse===portal.house)await request()
+      throw Error('仿真状态刚已更新，请再点一次确认执行')
+    }
+    if(result.error)throw Error(result.error)
+    proposal.applied='done'
+    persist()
+    if(targetHouse===portal.house){
+      zone=targetZone
+      data=result
+      portal.update(result.monitor)
+      render()
+    }
+    renderChat()
+  }catch(err){
+    btn.disabled=false
+    btn.textContent='确认执行'
+    let note=card.querySelector('.propErr')
+    if(!note){note=document.createElement('div');note.className='propErr';card.appendChild(note)}
+    note.textContent=err.message
+  }
+}
+function renderProposals(el, proposals){
+  if(!Array.isArray(proposals)||!proposals.length)return
+  for(const p of proposals){
+    const card=document.createElement('div')
+    card.className='proposal'+(p.applied?' '+p.applied:'')
+    const head=document.createElement('div')
+    head.className='propHead'
+    head.innerHTML='<strong>'+esc(p.title||'控制建议')+'</strong><span>'+esc((p.house||portal.house)+'号 · '+(p.zone_code||'ABC'[p.zone]||'')+'区')+'</span>'
+    const sum=document.createElement('div')
+    sum.className='propSum'
+    sum.textContent=p.summary||''
+    const why=document.createElement('div')
+    why.className='propWhy'
+    why.textContent=(p.reason||'')+(p.expected_6h?'（'+p.expected_6h+'）':'')
+    card.append(head,sum,why)
+    const foot=document.createElement('div')
+    foot.className='propAct'
+    if(p.applied==='done'){
+      const done=document.createElement('span')
+      done.className='propState ok'
+      done.textContent='已确认执行 · 控制已下发'
+      foot.appendChild(done)
+    }else if(p.applied==='dismissed'){
+      const skip=document.createElement('span')
+      skip.className='propState'
+      skip.textContent='已忽略'
+      foot.appendChild(skip)
+    }else{
+      const ok=document.createElement('button')
+      ok.type='button'
+      ok.className='primary'
+      ok.textContent='确认执行'
+      ok.onclick=()=>applyProposal(p,card,ok)
+      const no=document.createElement('button')
+      no.type='button'
+      no.textContent='忽略'
+      no.onclick=()=>{p.applied='dismissed';persist();renderChat()}
+      foot.append(ok,no)
+    }
+    card.appendChild(foot)
+    el.appendChild(card)
+  }
+}
+function ch(role,text,isMd,meta){
   const el=document.createElement('div')
   el.className='msg '+role
-  if(isMd)el.innerHTML=md(text)
-  else el.textContent=text
+  if(meta && Array.isArray(meta.tools_used) && meta.tools_used.length){
+    const trace=document.createElement('div')
+    trace.className='toolTrace'
+    const labels=[...new Set(meta.tools_used.map(t=>t.label||t.name))]
+    trace.textContent='已调内部数据：'+labels.join(' · ')
+    el.appendChild(trace)
+  }
+  const body=document.createElement('div')
+  if(isMd)body.innerHTML=md(text)
+  else body.textContent=text
+  el.appendChild(body)
+  if(meta && meta.proposals)renderProposals(el,meta.proposals)
   $('chat').appendChild(el)
   return el
 }
@@ -408,16 +532,26 @@ async function send(){
   renderChat()
   $('prompt').value=''
   $('send').disabled=true
-  const bubble=ch('bot','思考中…')
+  const bubble=ch('bot','正在查询实时数据与预测模型…')
   try{
-    const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(s.messages)})
+    const history=s.messages.map(({role,content})=>({role,content}))
+    const context={
+      house:portal.house,
+      zone,
+      hours,
+      shift:tab==='lab'?+$('shift').value:0,
+      rain:tab==='lab'?+$('rain').value:0,
+      tab
+    }
+    const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({messages:history,context})})
     if(!response.ok)throw Error('接口错误 '+response.status)
-    const {reply}=await response.json()
-    bubble.className='msg bot'
-    bubble.innerHTML=md(reply)
-    s.messages.push({role:'assistant',content:reply,ts:nowISO()})
+    const {reply,tools_used,proposals}=await response.json()
+    const entry={role:'assistant',content:reply,ts:nowISO(),tools_used:tools_used||[],proposals:proposals||[]}
+    s.messages.push(entry)
     s.updated=nowISO()
     persist()
+    renderChat()
   }catch(error){
     bubble.textContent='请求失败：'+error.message
     s.messages.pop()
