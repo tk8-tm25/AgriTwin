@@ -8,7 +8,7 @@ import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from accounts import account
 from monitor import snapshot
@@ -18,6 +18,7 @@ from simulation import Bed, alarms
 
 ROOT = Path(__file__).resolve().parent
 SAVE = ROOT / "session.json"
+HOUSES = ("01", "02", "03")
 
 # DeepSeek 对话接口。密钥通过 local.bat 设置环境变量注入（已被 .gitignore 忽略，不会上传）。
 DEEPSEEK_KEY = os.environ.get("DEEPSEEK_API_KEY", "").strip()
@@ -80,27 +81,39 @@ for name, mime in {
 
 
 class Farm:
-    def __init__(self):
+    def __init__(self, house="01", model=None):
+        self.house = house
+        self.save_path = SAVE if house == "01" else SAVE.with_name(f"{SAVE.stem}-{house}.json")
         self.issued = {}
-        self.model = Forecasts()
+        self.model = model or Forecasts()
         self.metrics = json.loads((ROOT / "models/metrics.json").read_text())
         self.results = json.loads((ROOT / "models/benchmark.json").read_text())
-        self.beds = [Bed(i, self.model) for i in range(3)]
-        if not SAVE.exists():
+        seed = 2026 + (int(house) - 1) * 10000
+        self.beds = [Bed(i, self.model, seed=seed) for i in range(3)]
+        if not self.save_path.exists():
             for b in self.beds:
                 for _ in range(13):
                     b.advance()
         else:
-            for bed, data in zip(self.beds, json.loads(SAVE.read_text(encoding="utf8"))):
+            for bed, data in zip(self.beds, json.loads(self.save_path.read_text(encoding="utf8"))):
                 bed.cleaner.__dict__.update(data.pop("cleaner"))
                 bed.controller.__dict__.update(data.pop("controller"))
                 bed.__dict__.update(data)
 
     def save(self):
         data = [{k: v for k, v in vars(b).items() if k != "model"} for b in self.beds]
-        temp = SAVE.with_suffix(".tmp")
+        temp = self.save_path.with_suffix(".tmp")
         temp.write_text(json.dumps(data, default=vars, ensure_ascii=False), encoding="utf8")
-        os.replace(temp, SAVE)
+        os.replace(temp, self.save_path)
+
+    def monitor(self):
+        result = snapshot(self.beds)
+        result["house"] = self.house
+        # Keep original event IDs for acknowledgments from the single-house version.
+        if self.house != "01":
+            for event in result["events"]:
+                event["id"] = self.house + "/" + event["id"]
+        return result
 
     def request(self, params):
         zone = params["zone"]
@@ -166,10 +179,10 @@ class Farm:
                     failures.append(key)
                     self.save()
                 self.issued.pop(zone, None)
-                return dict(error=f"{key} 输出异常，已停止展示本次预测", monitor=snapshot(self.beds))
+                return dict(error=f"{key} 输出异常，已停止展示本次预测", monitor=self.monitor())
         if scenario == (0, 0):
             self.issued[zone] = {key: points[0][0] for key, points in forecasts.items()}
-        return dict(monitor=snapshot(self.beds), totals=[[sum(r["usage"][i] for r in b.history) for i in range(2)] for b in self.beds], hour=bed.hour, beds=[b.history[-1]["clean"] for b in self.beds],
+        return dict(monitor=self.monitor(), totals=[[sum(r["usage"][i] for r in b.history) for i in range(2)] for b in self.beds], hour=bed.hour, beds=[b.history[-1]["clean"] for b in self.beds],
                     history=bed.history[-48:], auto=bed.auto, action=action, rules=bed.rules,
                     alerts=alarms(bed.cleaner.state, bed.rules), forecasts=forecasts,
                     base=forecasts["lstm"] if scenario == (0, 0) else bed.forecast("lstm", action), metrics=self.metrics["mae"], results=self.results)
@@ -199,14 +212,24 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
-        path = urlsplit(self.path).path
-        if path == "/monitor":
-            self.respond(json.dumps(snapshot(farm.beds)).encode(), "application/json")
-        elif path == "/history.csv":
-            self.respond(farm.export(), "text/csv")
+        url = urlsplit(self.path)
+        path = url.path
+        if path in ("/monitor", "/history.csv"):
+            house = parse_qs(url.query, keep_blank_values=True).get("house", ["01"])[0]
+            if house not in farms:
+                return self.send_error(400)
+            farm = farms[house]
+            if path == "/monitor":
+                self.respond(json.dumps(farm.monitor()).encode(), "application/json")
+            else:
+                self.respond(farm.export(), "text/csv")
         elif path in ASSETS:
             name, mime = ASSETS[path]
-            self.respond((ROOT / name).read_bytes(), mime)
+            content = (ROOT / name).read_bytes()
+            if mime == "text/html":
+                selector = f'<header data-houses="{",".join(HOUSES)}">'
+                content = content.replace(b"<header>", selector.encode(), 1)
+            self.respond(content, mime)
         else:
             self.send_error(404)
 
@@ -233,7 +256,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/account":
                 result, cookie = account(self.headers.get("Cookie", ""), params)
                 return self.respond(json.dumps(result).encode(), "application/json", cookie)
-            result = farm.request(params)
+            result = farms[params.get("house", "01")].request(params)
         except (KeyError, TypeError, ValueError, IndexError):
             return self.send_error(400)
         self.respond(json.dumps(result).encode(), "application/json")
@@ -252,7 +275,8 @@ if __name__ == "__main__":
         if "--open" in sys.argv:
             webbrowser.open(url)
         sys.exit(0)
-    farm = Farm()
+    model = Forecasts()
+    farms = {code: Farm(code, model) for code in HOUSES}
     print(url, flush=True)
     if "--open" in sys.argv:
         webbrowser.open(url)

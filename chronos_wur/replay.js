@@ -64,6 +64,9 @@ function displayStats() {
 
 function renderWindow() {
   const origin = originSelect.value
+  localStorage.setItem('agritwin.replay.'+portal.house,JSON.stringify({
+    zone:zoneSelect.value,origin,length:lengthSelect.value
+  }))
   const filter = r => r.zone === zoneSelect.value
   const rows = forecasts.filter(r => filter(r) && r.origin === origin)
   const past = historyRows.filter(r => filter(r) && r.hour_start < origin).slice(-6).map(r => +r.Tair)
@@ -188,8 +191,10 @@ async function init() {
   for(const row of historyRows)Object.assign(row,lookup.get(row.zone+row.hour_start))
   zoneSelect.value='Reference'
   originSelect.value='2020-05-02 06:00:00'
+  const saved=JSON.parse(localStorage.getItem('agritwin.replay.'+portal.house)||'{}')
   for(const [field,select] of [['zone',zoneSelect],['origin',originSelect],['length',lengthSelect]]){
-    if(Array.from(select.options).some(o=>o.value===query.get(field)))select.value=query.get(field)
+    const value=query.get(field) ?? saved[field]
+    if(Array.from(select.options).some(o=>o.value===value))select.value=value
   }
   if(query.has('gap')){
     const target=Array.from(originSelect.options).find(o=>o.value.slice(0,16)>=query.get('gap'))

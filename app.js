@@ -14,8 +14,9 @@ async function request(op='view', extra={}) {
   }
   busy=true
   $('step').disabled=true
+  $('house').disabled=true
   try{
-    const payload={op,zone,hour:data?.hour,shift:tab==='lab'?$('shift').value:0,
+    const payload={op,house:portal.house,zone,hour:data?.hour,shift:tab==='lab'?$('shift').value:0,
       rain:tab==='lab'?$('rain').value:0,...extra}
     const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
     if(!response.ok) throw Error('操作失败，请检查参数')
@@ -35,6 +36,7 @@ async function request(op='view', extra={}) {
   }finally{
     busy=false
     $('step').disabled=false
+    $('house').disabled=false
     if(pending){pending=false; request()}
   }
 }
@@ -249,7 +251,7 @@ switchTab(activeTab())
 
 // ===== 智能环控助手（DeepSeek）=====
 const controls=['风机','水肥泵','补光','卷帘']
-const CHAT_KEY='agritwin.chat'
+const CHAT_KEY=portal.house==='01'?'agritwin.chat':'agritwin.chat.'+portal.house
 const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
 const nowISO=()=>new Date().toISOString()
 const tsLabel=ts=>{
@@ -386,7 +388,7 @@ function snap(){
     ['未来'+hours+'小时预测(墒情%)',pv(4)],
   ]
   const rows=table.map(([k,v])=>`${k}：${v}`).join('\n')
-  const text='当前温室情况（'+zones[zone]+'）：\n'+rows
+  const text=portal.house+' 号温室情况（'+zones[zone]+'）：\n'+rows
   const s=cur()
   s.messages.push({role:'user',content:text,ts:nowISO()})
   if(!s.title||s.title==='新对话')s.title=summary(text,12)

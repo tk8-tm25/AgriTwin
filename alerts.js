@@ -49,7 +49,7 @@ function render(){
   const acknowledged=new Set(acks)
   const status=r=>acknowledged.has(r.id)?'已确认':'未确认'
   const now=portal.snapshot?.zones[0].at(-1).time
-  el('sample').textContent=live?'全棚近 48 小时 · 最近采样 '+now.replace('T',' '):'2020 年 WUR 历史记录 · 数据缺口按连续区间计数'
+  el('sample').textContent=live?portal.house+' 号温室 · 全棚近 48 小时 · 最近采样 '+now.replace('T',' '):'2020 年 WUR 历史记录 · 数据缺口按连续区间计数'
   el('identity').textContent=name?'当前账户 · '+name:'确认告警需登录个人中心'
   el('info').textContent=live?'采集异常指向对应模拟传感器。环境超限依据采样时的分区规则。推理偏差可能与设备动作变化有关。':
     '历史预测按目标小时结束时刻列出 P50 偏差超过 3 °C 的记录。Tair 为比对字段，误差本身无法证明传感器故障。缺测按小时起点列出。'
@@ -76,7 +76,7 @@ function render(){
     for(const v of [e.time.replace('T',' '),e.kind,e.zone+' / '+e.sensor,e.reason,e.detail])tr.insertCell().textContent=v
     if(e.current)tr.className='bad'
     const link=document.createElement('a')
-    const query=new URLSearchParams({zone:e.zone})
+    const query=new URLSearchParams({zone:e.zone,house:portal.house})
     if(live){
       if(e.sensor.endsWith('-WC'))query.set('bed',+e.sensor.slice(1,3)-1)
       query.set('field',e.sensor.split('-')[1])
@@ -92,7 +92,7 @@ function render(){
     button.textContent=acknowledged.has(e.id)?'已确认':name?'确认':'去登录'
     button.disabled=acknowledged.has(e.id)
     button.onclick=async()=>{
-      if(!name){location.href='/profile';return}
+      if(!name){location.href=portal.scoped('/profile');return}
       try{await portal.account('ack',{name,event:e.id});render()}catch(err){portal.warn(err.message,'/profile')}
     }
     tr.insertCell().append(button)
@@ -101,6 +101,7 @@ function render(){
 }
 async function selectMode(value){
   mode=value
+  history.replaceState(null,'',location.pathname+location.search+(value==='archive'?'#archive':''))
   page=0
   for(const id of ['archive','live'])el(id).classList.toggle('primary',id===value)
   el('inject').hidden=mode!=='live'
@@ -118,9 +119,10 @@ el('archive').onclick=()=>selectMode('archive').catch(e=>portal.warn(e.message))
 el('fault').onchange=()=>{el('probe').hidden=el('fault').value!=='probe'}
 el('simulate').onclick=async()=>{
   el('simulate').disabled=true
+  el('house').disabled=true
   try{
     const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({op:'advance',hour:portal.snapshot.hour,zone:el('faultZone').selectedIndex,
+      body:JSON.stringify({op:'advance',house:portal.house,hour:portal.snapshot.hour,zone:el('faultZone').selectedIndex,
         count:1,shift:0,rain:0,fault:el('fault').value,probe:el('probe').selectedIndex})})
     if(!res.ok)throw Error()
     const data=await res.json()
@@ -130,7 +132,7 @@ el('simulate').onclick=async()=>{
     portal.update(data.monitor)
     el('indicators').scrollIntoView({block:'center'})
   }catch{portal.warn('模拟失败，请检查服务')}
-  finally{el('simulate').disabled=false}
+  finally{el('simulate').disabled=false;el('house').disabled=false}
 }
 document.addEventListener('farmupdate',render)
 portal.ready.then(()=>selectMode(location.hash==='#archive'?'archive':'live'))

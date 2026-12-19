@@ -6,3 +6,5 @@ work/
 *.log
 local.bat
 accounts.sqlite3*
+session-*.json
+session-*.tmp

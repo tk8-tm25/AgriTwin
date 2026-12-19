@@ -6,6 +6,19 @@ const portal = (() => {
   const state = {snapshot:null, user}
   const route = location.pathname
   const header = document.querySelector('header')
+  const houses = header.dataset.houses.split(',')
+  const url = new URL(location.href)
+  const house = [url.searchParams.get('house'),localStorage.getItem('agritwin.house')]
+    .find(code=>houses.includes(code)) || houses[0]
+  const label = house+' 号温室'
+  localStorage.setItem('agritwin.house',house)
+
+  function scoped(path){
+    const target = new URL(path,location.href)
+    target.searchParams.set('house',house)
+    return target.pathname+target.search+target.hash
+  }
+  history.replaceState(null,'',scoped(location.href))
   const nav = route === '/' ? header.querySelector('nav') : document.createElement('nav')
   if (route !== '/') {
     nav.innerHTML = '<a href="/">温室总览</a><a href="/#lab">情景推演</a><a href="/#report">资源报表</a><a href="/chronos_wur/index.html">推理分析</a>'
@@ -15,13 +28,30 @@ const portal = (() => {
   nav.insertAdjacentHTML('beforeend','<a href="/alerts">异常检测 <span id="alertCount"></span></a>')
   nav.querySelectorAll('a').forEach(link => link.classList.toggle('active', link.pathname === route))
   header.innerHTML='<div class="wrap bar"><strong><i></i>AgriTwin</strong><a href="/profile" id="person">个人中心</a></div>'
-  el('person').before(nav)
+  const picker = document.createElement('select')
+  picker.id='house'
+  picker.setAttribute('aria-label','选择温室')
+  for(const code of houses)picker.add(new Option(code+' 号温室',code))
+  picker.value=house
+  picker.onchange=()=>{
+    const next = new URL(location.href)
+    next.searchParams.set('house',picker.value)
+    // Alarm links identify observations in one specific house.
+    for(const key of ['bed','field','zone','gap','sensor','origin','length'])next.searchParams.delete(key)
+    location.assign(next)
+  }
+  el('person').before(picker,nav)
+  if(el('houseName'))el('houseName').textContent=label
+  for(const link of document.querySelectorAll('a[href^="/"]')){
+    if(link.pathname==='/history.csv')link.download='AgriTwin-'+house+'.csv'
+    link.href=scoped(link.href)
+  }
   header.insertAdjacentHTML('afterend','<aside id="flash" role="alert" hidden><a href="/alerts"></a><button aria-label="关闭提醒">×</button></aside>')
   el('flash').querySelector('button').onclick=()=>{el('flash').hidden=true}
   function warn(text, href='/alerts'){
     const link=el('flash').querySelector('a')
     link.textContent='⚠  '+text+'　查看详情 →'
-    link.href=href
+    link.href=scoped(href)
     el('flash').hidden=false
   }
   async function account(op='me', params={}){
@@ -46,7 +76,7 @@ const portal = (() => {
     const fresh=previous==null?current:snapshot.events.filter(e=>!previousIds.has(e.id))
     if(previous==null || snapshot.hour>previous || fresh.length){
       const first=fresh.find(e=>e.kind==='采集') || fresh.find(e=>e.kind==='推理') || fresh[0]
-      if(first) warn('仿真 · '+first.sensor+' '+first.reason+' · 共 '+fresh.length+' 条新告警')
+      if(first) warn(label+'仿真 · '+first.sensor+' '+first.reason+' · 共 '+fresh.length+' 条新告警')
       else el('flash').hidden=true
       document.dispatchEvent(new CustomEvent('farmupdate',{detail:snapshot}))
     }
@@ -56,7 +86,7 @@ const portal = (() => {
     if(polling)return
     polling=true
     try{
-      const response=await fetch('/monitor')
+      const response=await fetch(scoped('/monitor'))
       if(!response.ok) throw Error()
       if(state.offline)el('flash').hidden=true
       update(await response.json())
@@ -117,5 +147,5 @@ const portal = (() => {
         label:{show:false},itemStyle:{borderRadius:5,borderWidth:2,borderColor:'#fff'},data:items}],
       legend:{bottom:0,itemWidth:10,formatter:name=>name+'  '+items.find(d=>d.name===name).value}})
   }
-  return Object.assign(state,{ready,account,update,poll,warn,line,pie,flow,graph,el})
+  return Object.assign(state,{house,scoped,ready,account,update,poll,warn,line,pie,flow,graph,el})
 })()

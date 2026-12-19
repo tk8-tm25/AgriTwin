@@ -6,7 +6,7 @@ function display(){
   if(name){
     el('username').textContent=name
     el('joined').textContent='注册时间　'+new Date(created*1000).toLocaleString('zh-CN')
-    el('count').textContent='累计确认 '+acks.length+' 条告警'
+    el('count').textContent='全部温室及历史回放累计确认 '+acks.length+' 条告警'
   }
 }
 async function act(op,params){
