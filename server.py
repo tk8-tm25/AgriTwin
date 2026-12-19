@@ -3,7 +3,8 @@ import io
 import json
 import os
 import webbrowser
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from threading import Lock
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -13,8 +14,12 @@ from simulation import Bed, alarms
 
 ROOT = Path(__file__).resolve().parent
 SAVE = ROOT / "session.json"
-ASSETS = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
+ASSETS = {"/": ("farm.html", "text/html"), "/dashboard": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
           "/style.css": ("style.css", "text/css"), "/scene.js": ("scene.js", "text/javascript")}
+
+for asset in ("three.min.js", "farm-geometry.js", "farm-view.js"):
+    ASSETS["/" + asset] = (asset, "text/javascript")
+ASSETS["/grass.jpg"] = ("grass.jpg", "image/jpeg")
 
 for name, mime in {
     "index.html": "text/html", "replay.js": "text/javascript", "replay.css": "text/css",
@@ -103,10 +108,21 @@ class Farm:
                                  " ".join(k + v for k,v in r["events"])])
         return stream.getvalue().encode("utf-8-sig")
 
+# Browser preconnections must not block other requests. Only the simulation
+# and its persisted session need to be serialized, not static files or socket I/O.
+farm_lock = Lock()
+
+
 class Handler(BaseHTTPRequestHandler):
+    timeout = 15
+
+    def log_request(self, code="-", size="-"):
+        # A hidden Windows launcher may no longer have a writable stderr.
+        pass
+
     def respond(self, data, mime):
         self.send_response(200)
-        self.send_header("Content-Type", mime + "; charset=utf-8")
+        self.send_header("Content-Type", mime + "; charset=utf-8" if mime.startswith("text/") else mime)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
@@ -115,7 +131,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urlsplit(self.path).path
         if path == "/history.csv":
-            self.respond(farm.export(), "text/csv")
+            with farm_lock:
+                csv_data = farm.export()
+            self.respond(csv_data, "text/csv")
         elif path in ASSETS:
             name, mime = ASSETS[path]
             self.respond((ROOT / name).read_bytes(), mime)
@@ -127,17 +145,19 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != "/api" or self.headers.get_content_type() != "application/json" or not 0 < size <= 4096:
             return self.send_error(400)
         try:
-            result = farm.request(json.loads(self.rfile.read(size)))
+            params = json.loads(self.rfile.read(size))
+            with farm_lock:
+                response = json.dumps(farm.request(params)).encode()
         except (KeyError, TypeError, ValueError, IndexError):
             return self.send_error(400)
-        self.respond(json.dumps(result).encode(), "application/json")
+        self.respond(response, "application/json")
 
 if __name__ == "__main__":
     import sys
     url = "http://127.0.0.1:8765"
-    HTTPServer.allow_reuse_address = False
+    ThreadingHTTPServer.allow_reuse_address = False
     try:
-        server = HTTPServer(("127.0.0.1", 8765), Handler)
+        server = ThreadingHTTPServer(("127.0.0.1", 8765), Handler)
     except OSError:
         from urllib.request import urlopen
         with urlopen(url, timeout=3) as response:

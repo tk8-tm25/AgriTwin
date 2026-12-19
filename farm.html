@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>AgriTwin · 青禾番茄农场</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: #deece8;
+        color: #163e38;
+        font:
+          14px "Microsoft YaHei",
+          sans-serif;
+      }
+      canvas {
+        display: block;
+        touch-action: none;
+      }
+      header,
+      aside,
+      footer,
+      .tag {
+        position: absolute;
+        background: #fffffaf5;
+        box-shadow: 0 5px 25px #133c3420;
+        border-radius: 16px;
+      }
+      header {
+        top: 22px;
+        left: 24px;
+        padding: 16px 22px;
+      }
+      strong {
+        font-size: 23px;
+      }
+      small {
+        font-size: 12px;
+        color: #52766e;
+        letter-spacing: 1px;
+      }
+      aside {
+        right: 22px;
+        top: 22px;
+        width: 295px;
+        padding: 22px;
+        max-height: 92vh;
+        overflow: auto;
+      }
+      h2 {
+        font-size: 21px;
+        margin: 10px 0;
+      }
+      p {
+        line-height: 1.8;
+        margin: 12px 0;
+      }
+      button {
+        border: 0;
+        background: #e6f0e9;
+        color: #184c42;
+        font: inherit;
+        cursor: pointer;
+        padding: 10px 13px;
+        border-radius: 9px;
+      }
+      button:hover,
+      .on {
+        background: #126651;
+        color: white;
+      }
+      .tag {
+        padding: 7px 12px;
+        transform: translate(-50%, -100%);
+        white-space: nowrap;
+        font-weight: bold;
+        border-radius: 18px;
+      }
+      .tag:after {
+        content: "";
+        position: absolute;
+        top: 100%;
+        left: 48%;
+        height: 16px;
+        border-left: 2px solid #fff;
+      }
+      footer {
+        bottom: 20px;
+        left: 24px;
+        padding: 7px;
+        display: flex;
+        gap: 5px;
+      }
+      #steps {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 4px;
+        margin: 13px 0;
+      }
+      #steps button {
+        padding: 7px;
+      }
+      input {
+        width: 100%;
+        accent-color: #127055;
+      }
+      #result {
+        background: #eff5ed;
+        padding: 12px;
+        border-radius: 10px;
+        line-height: 1.8;
+        margin: 15px 0;
+      }
+      #action button {
+        margin: 3px 2px;
+      }
+      #next {
+        width: 100%;
+        margin-top: 16px;
+      }
+      #nav {
+        margin-top: 12px;
+      }
+      #help {
+        position: absolute;
+        bottom: 85px;
+        left: 25px;
+        color: #254a40;
+        background: #ffffffd6;
+        padding: 6px 12px;
+        border-radius: 10px;
+        font-size: 12px;
+      }
+      body {
+        background: linear-gradient(#73a6c7, #fae2bc 42%);
+        color: #e1edee;
+      }
+      header,
+      aside,
+      footer,
+      .tag,
+      #help {
+        background: #091d28e6;
+        color: #eef9ff;
+        border: 1px solid #8bced24d;
+        border-radius: 5px;
+        backdrop-filter: blur(12px);
+        box-shadow: 0 10px 30px #00132036;
+      }
+      header {
+        border-left: 3px solid #71efd6;
+      }
+      small {
+        color: #89dacc;
+      }
+      #result,
+      button {
+        border-radius: 3px;
+        background: #abcdef12;
+        color: #e5f7fc;
+      }
+      .on,
+      button:hover {
+        background: #69eed3;
+        color: #062529;
+      }
+      .tag {
+        font-size: 12px;
+        font-weight: 400;
+        padding: 6px 9px;
+        border-left: 2px solid #6eead7;
+      }
+      .tag:after {
+        border-color: #79fff2;
+      }
+      .tag:before {
+        content: "";
+        position: absolute;
+        bottom: -21px;
+        left: calc(48% - 3px);
+        width: 8px;
+        height: 8px;
+        background: #aff;
+        border-radius: 50%;
+        box-shadow: 0 0 12px cyan;
+      }
+      aside {
+        border-top: 2px solid #65e0ce;
+      }
+      #help {
+        bottom: 86px;
+      }
+      header,
+      aside,
+      footer,
+      #help {
+        z-index: 2;
+      }
+      header a,
+      aside a {
+        color: #a1efdf;
+        text-decoration: none;
+        font-size: 13px;
+      }
+      header a:hover,
+      aside a:hover {
+        text-decoration: underline;
+      }
+      header nav {
+        margin-top: 8px;
+      }
+      #panel:empty {
+        display: none;
+      }
+      #warn {
+        position: fixed;
+        left: 22px;
+        bottom: 150px;
+        background: #102c35;
+        color: white;
+        padding: 12px;
+      }
+      #labels .tag {
+        z-index: 1;
+      }
+      #record {
+        width: 100%;
+        margin-top: 10px;
+        border: 1px solid #89dacc55;
+      }
+      table {
+        width: 100%;
+        text-align: center;
+        line-height: 2.1;
+        font-size: 13px;
+      }
+      th {
+        color: #8ed6ca;
+      }
+      @media (max-width: 850px) {
+        body {
+          overflow: auto;
+        }
+        header {
+          top: 6px;
+          left: 6px;
+          padding: 8px;
+        }
+        strong {
+          font-size: 15px;
+        }
+        header nav {
+          margin-top: 2px;
+        }
+        aside {
+          position: relative;
+          top: auto;
+          right: auto;
+          width: 100%;
+          max-height: none;
+          padding: 14px;
+        }
+        canvas {
+          position: absolute;
+          top: 0;
+          left: 0;
+        }
+        footer {
+          top: calc(56vh - 44px);
+          bottom: auto;
+          left: 5px;
+          padding: 3px;
+        }
+        footer button {
+          padding: 7px;
+          font-size: 11px;
+        }
+        #help {
+          display: none;
+        }
+        #labels {
+          height: 56vh;
+        }
+        .tag {
+          font-size: 10px;
+          padding: 4px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="labels"></div>
+    <header>
+      <small>AgriTwin / 温室数字孪生演示</small><br /><strong
+        >青禾番茄农场</strong
+      >
+      <nav>
+        <a href="/dashboard">生菜温室控制</a>　<a href="/chronos_wur/index.html"
+          >Chronos 回放 ↗</a
+        >
+      </nav>
+    </header>
+    <div id="warn">
+      正在加载农场。若无法显示，请启用浏览器硬件加速或进入生菜温室控制。
+    </div>
+    <aside id="panel"></aside>
+    <div id="help">拖动旋转 · 滚轮缩放 · 点击地标进入任务</div>
+    <footer>
+      <button onclick="home()">全场总览</button
+      ><button onclick="topview()">俯视布局</button
+      ><button
+        onclick="
+          roof = !roof;
+          update();
+        "
+      >
+        切换棚膜</button
+      ><button onclick="location.reload()">重置</button
+      ><button onclick="inside()">棚内巡查</button>
+    </footer>
+    <script src="three.min.js"></script>
+    <script src="farm-geometry.js"></script>
+    <script src="farm-view.js"></script>
+  </body>
+</html>

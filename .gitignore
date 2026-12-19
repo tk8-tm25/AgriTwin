@@ -2,6 +2,7 @@ session.json
 session.tmp
 __pycache__/
 .venv/
+.venv-chronos/
 work/
 *.log
 local.bat

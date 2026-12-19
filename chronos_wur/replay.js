@@ -194,6 +194,7 @@ async function init() {
     displayStats()
     renderWindow()
   }
+  if (location.hash === '#case') byId('miss').click()
   lengthSelect.onchange = () => {displayStats(); renderWindow()}
   zoneSelect.onchange = originSelect.onchange = renderWindow
   window.addEventListener('resize',renderWindow)

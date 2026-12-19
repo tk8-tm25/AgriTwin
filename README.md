@@ -70,3 +70,24 @@ python -m venv .venv
 | 预测控制 | 600 | 41.75 | 196 | 120 |
 
 水泵流量 6 L/h，风机、水泵、补光灯分别按 0.35、0.12、0.45 kW 计，忽略卷帘短时电耗。降幅按两策略差值除以阈值策略结果计算。对照仅覆盖一个合成天气周期，训练和评估共用同一仿真机理，实棚效果需独立验证。
+
+## 保留的最优 LSTM 模型与方案
+
+实验收敛后只保留两个最优权重及对应复现脚本；其余中间实验产物已清理。运行环境使用 `.venv-chronos`（CPU 版 PyTorch，避开本机 Smart App Control 对部分未签名扩展的拦截）。
+
+| 场景 | 权重 | 方案脚本 | 24h 综合相对误差* |
+|---|---|---|---:|
+| 真实数据（AGC4 + data.xlsx） | `models/real_lstm_best.pt` | `train_real_best.py`（`load_agc4.py`、`load_xlsx.py`） | 0.2602（xlsx 非训练）/ 0.4414（AGC4 测试） |
+| 仿真数据（生菜温室 460 窗） | `models/synth_lstm_best.pt` | `train_opt.py` | 0.0624 |
+
+\* 24h 综合相对误差 = 四项/五项指标 24h MAE 相对持久性基线的比值均值，越低越好。指标详情见同名 `*.json`。
+
+真实数据方案：AGC4（5 个分区，2024）+ `data.xlsx`（2 个冬季温室，2023）按 24h→24h 窗口统一到「空气温度、土壤温度、PAR、CO₂」4 目标 + 13 维协变量（室外温/辐射、时角、8 个执行器通道、域掩码）；按序列 70/15/15 时间切分并留 24h 间隔；`data.xlsx` 窗口损失加权 5× 以平衡样本量（5963 vs 154），LSTM 64 隐层 1 层、AdamW + 余弦退火、按验证集相对基线误差取最优轮次（第 18 轮）。测试时使用已知未来协变量。
+
+仿真数据方案：过去 24h → 未来 24h，LSTM 96 隐层 2 层（dropout 0.1）、训练数据 4 倍（seed 20 × 440 会话）、余弦退火 + 权重衰减，验证集 seed 900 选轮次（第 57 轮），测试集沿用 `train.py` 的 seed 740 共 460 窗。
+
+```powershell
+# 在项目根目录
+.\.venv-chronos\Scripts\python.exe train_real_best.py --threads 8
+.\.venv-chronos\Scripts\python.exe train_opt.py --threads 8
+```
