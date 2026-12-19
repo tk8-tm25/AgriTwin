@@ -3,8 +3,6 @@ import io
 import json
 import math
 import os
-import urllib.error
-import urllib.request
 import webbrowser
 from threading import Lock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -12,6 +10,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from accounts import account
+from agent import run_agent
 from monitor import snapshot
 from equipment import validate_device
 from engine import DEFAULT
@@ -21,51 +20,6 @@ from simulation import Bed, alarms
 ROOT = Path(__file__).resolve().parent
 SAVE = ROOT / "session.json"
 HOUSES = ("01", "02", "03")
-
-# DeepSeek 对话接口。密钥通过 local.bat 设置环境变量注入（已被 .gitignore 忽略，不会上传）。
-DEEPSEEK_KEY = os.environ.get("DEEPSEEK_API_KEY", "").strip()
-DEEPSEEK_MODEL = os.environ.get("DEEPSEEK_MODEL", "deepseek-flash").strip()
-
-SYSTEM_PROMPT = (
-    "你是「AgriTwin 智慧温室」的农业环控助手，负责解读温室仿真数据并给出可执行的预测与管控建议。\n"
-    "要求：\n"
-    "1. 用简洁专业的中文，针对用户提供的数据作答，不要空谈。\n"
-    "2. 优先提醒接近或超过阈值（温度、湿度、墒情）的风险，说明影响。\n"
-    "3. 建议要具体可落地：通风风机、水肥一体泵、LED 补光灯、遮阳卷帘等设备如何开关，并说明理由。\n"
-    "4. 所有数据均为本地仿真模拟值，仅供学习参考，不作种植/安全的承诺。\n"
-    "5. 若用户尚未提供数据，先请其点击「导入当前情况」。\n"
-    "6. 用简洁的 Markdown 回复，标题最多用三级（###），层级不要过多，避免使用 emoji。\n"
-    "7. 回答控制在 300 字以内，用要点罗列，避免大段空话。"
-)
-
-
-def deepseek_chat(messages):
-    if not DEEPSEEK_KEY:
-        return ("尚未配置 DeepSeek API Key。请在项目根目录新建 local.bat，写入 "
-                "set DEEPSEEK_API_KEY=sk-xxxx 后重启服务。")
-    payload = json.dumps({
-        "model": DEEPSEEK_MODEL,
-        "messages": [{"role": "system", "content": SYSTEM_PROMPT}, *messages],
-        "temperature": 0.6,
-        "max_tokens": 2048,
-    }).encode()
-    request = urllib.request.Request(
-        "https://api.deepseek.com/chat/completions",
-        data=payload,
-        headers={"Content-Type": "application/json", "Authorization": "Bearer " + DEEPSEEK_KEY},
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=120) as response:
-            body = json.loads(response.read())
-    except urllib.error.HTTPError as error:
-        detail = error.read().decode("utf-8", "replace")
-        return f"DeepSeek 接口返回错误（HTTP {error.code}）：{detail[:400]}"
-    except Exception as error:  # 网络/超时等
-        return f"调用 DeepSeek 失败：{error}"
-    try:
-        return body["choices"][0]["message"]["content"]
-    except (KeyError, IndexError, TypeError):
-        return "DeepSeek 返回了无法解析的内容。"
 ASSETS = {"/": ("farm.html", "text/html"), "/dashboard": ("index.html", "text/html"),
           "/app.js": ("app.js", "text/javascript"),
           "/style.css": ("style.css", "text/css"), "/scene.js": ("scene.js", "text/javascript")}
@@ -190,6 +144,28 @@ class Farm:
             if not all(lo <= v <= hi for v, (lo, hi) in zip(values.values(), [(10,45),(30,99),(20,70)])):
                 raise ValueError
             bed.rules = values
+        elif op == "apply_proposal":
+            action_type = params.get("action_type")
+            if action_type == "set_auto":
+                bed.auto = True
+                bed.manual = list(bed.history[-1]["controls"])
+                bed.controller.states = tuple(bed.manual)
+                bed.controller.age = [1] * 4
+            elif action_type == "set_controls":
+                controls = params.get("controls")
+                if not isinstance(controls, list) or len(controls) != 4 or any(c not in (0, 1) or type(c) is bool for c in controls):
+                    raise ValueError
+                bed.auto = False
+                bed.manual = list(controls)
+                bed.controller.states = tuple(controls)
+                bed.controller.age = [1] * 4
+            elif action_type == "set_rules":
+                values = {k: float(params["rules"][k]) for k in DEFAULT}
+                if not all(lo <= v <= hi for v, (lo, hi) in zip(values.values(), [(10,45),(30,99),(20,70)])):
+                    raise ValueError
+                bed.rules = values
+            else:
+                raise ValueError
         elif op != "view":
             raise ValueError
         if op != "view":
@@ -283,13 +259,18 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(400)
         if self.path == "/api/chat":
             try:
-                messages = json.loads(self.rfile.read(size))
-                if not isinstance(messages, list):
+                raw = json.loads(self.rfile.read(size))
+                if isinstance(raw, list):
+                    messages, context = raw, {}
+                elif isinstance(raw, dict) and isinstance(raw.get("messages"), list):
+                    messages = raw["messages"]
+                    context = raw.get("context") if isinstance(raw.get("context"), dict) else {}
+                else:
                     raise ValueError
-                reply = deepseek_chat(messages)
+                result = run_agent(messages, farms, farm_lock, context)
             except (KeyError, TypeError, ValueError):
                 return self.send_error(400)
-            self.respond(json.dumps({"reply": reply}, ensure_ascii=False).encode(), "application/json")
+            self.respond(json.dumps(result, ensure_ascii=False).encode(), "application/json")
             return
         if self.path not in ("/api", "/account") or size > 4096:
             return self.send_error(400)
