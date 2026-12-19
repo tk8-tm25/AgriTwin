@@ -12,7 +12,9 @@
 
   const header = document.querySelector("header");
   const houses = (header?.dataset.houses || "01,02,03").split(",");
-  const stored = localStorage.getItem("agritwin.house");
+  const stored =
+    (typeof portal !== "undefined" && portal.house) ||
+    localStorage.getItem("agritwin.house");
   const state = {
     house: houses.includes(stored) ? stored : houses[0],
     zone: 0,
@@ -32,6 +34,12 @@
   houseSel.value = state.house;
   zoneSel.value = String(state.zone);
   houseSel.onchange = () => {
+    const topPicker = el("house");
+    if (topPicker && topPicker.value !== houseSel.value) {
+      topPicker.value = houseSel.value;
+      topPicker.dispatchEvent(new Event("change"));
+      return;
+    }
     state.house = houseSel.value;
     try {
       localStorage.setItem("agritwin.house", state.house);
@@ -94,6 +102,8 @@
         return;
       }
       if (result.error) throw Error(result.error);
+      if (typeof portal !== "undefined" && result.monitor)
+        portal.update(result.monitor);
       state.data = result;
       render();
     } catch (error) {

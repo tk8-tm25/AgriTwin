@@ -6,8 +6,18 @@
     <link rel="icon" href="data:," />
     <title>AgriTwin · 青禾番茄农场</title>
     <style>
+      :root {
+        --green: #087b56;
+        --ink: #16362d;
+        --line: #e1e9e5;
+        --soft: #edf4ef;
+        --muted: #647e74;
+      }
       * {
         box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
       }
       body {
         margin: 0;
@@ -22,8 +32,8 @@
         display: block;
         touch-action: none;
       }
-      header,
-      aside,
+      #farmBadge,
+      #side aside,
       footer,
       .tag {
         position: absolute;
@@ -31,25 +41,25 @@
         box-shadow: 0 5px 25px #133c3420;
         border-radius: 16px;
       }
-      header {
-        top: 22px;
+      #farmBadge {
+        top: 88px;
         left: 24px;
-        padding: 16px 22px;
+        padding: 12px 18px;
       }
-      strong {
-        font-size: 23px;
+      #farmBadge strong {
+        font-size: 20px;
       }
       small {
         font-size: 12px;
         color: #52766e;
         letter-spacing: 1px;
       }
-      aside {
+      #side aside {
         right: 22px;
-        top: 22px;
+        top: 88px;
         width: 295px;
         padding: 22px;
-        max-height: 92vh;
+        max-height: calc(100vh - 104px);
         overflow: auto;
       }
       h2 {
@@ -140,8 +150,8 @@
         background: linear-gradient(#73a6c7, #fae2bc 42%);
         color: #e1edee;
       }
-      header,
-      aside,
+      #farmBadge,
+      #side aside,
       footer,
       .tag,
       #help {
@@ -152,7 +162,7 @@
         backdrop-filter: blur(12px);
         box-shadow: 0 10px 30px #00132036;
       }
-      header {
+      #farmBadge {
         border-left: 3px solid #71efd6;
       }
       small {
@@ -189,30 +199,27 @@
         border-radius: 50%;
         box-shadow: 0 0 12px cyan;
       }
-      aside {
+      #side aside {
         border-top: 2px solid #65e0ce;
       }
       #help {
         bottom: 86px;
       }
-      header,
-      aside,
+      #farmBadge,
+      #side aside,
       footer,
       #help {
         z-index: 2;
       }
-      header a,
-      aside a {
+      #farmBadge a,
+      #side aside a {
         color: #a1efdf;
         text-decoration: none;
         font-size: 13px;
       }
-      header a:hover,
-      aside a:hover {
+      #farmBadge a:hover,
+      #side aside a:hover {
         text-decoration: underline;
-      }
-      header nav {
-        margin-top: 8px;
       }
       #panel:empty {
         display: none;
@@ -245,9 +252,9 @@
       #side {
         position: absolute;
         right: 22px;
-        top: 22px;
+        top: 88px;
         width: 295px;
-        max-height: 92vh;
+        max-height: calc(100vh - 104px);
         overflow: auto;
         display: flex;
         flex-direction: column;
@@ -544,20 +551,234 @@
         font-weight: 600;
         color: #eefcff;
       }
+      /* 全站统一顶栏与告警横幅（与 style.css / dashboard.css 保持一致） */
+      body > header {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 30;
+        background: #fff;
+        color: var(--ink);
+        border: 0;
+        border-bottom: 1px solid var(--line);
+        border-radius: 0;
+        padding: 0;
+        box-shadow: 0 2px 10px #133c3412;
+        font: 14px/1.6 "Segoe UI", "Microsoft YaHei", sans-serif;
+      }
+      body > header .wrap {
+        width: min(1390px, 93%);
+        margin: auto;
+      }
+      body > header .bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 72px;
+        gap: 12px;
+      }
+      body > header strong {
+        display: flex;
+        align-items: center;
+        font-size: 24px;
+        letter-spacing: -1px;
+        gap: 11px;
+        color: var(--ink);
+      }
+      body > header strong i {
+        display: block;
+        width: 32px;
+        height: 32px;
+        border-radius: 10px;
+        background: var(--green);
+        position: relative;
+      }
+      body > header strong i:before,
+      body > header strong i:after {
+        content: "";
+        position: absolute;
+        background: #d1fa8c;
+        width: 10px;
+        height: 17px;
+        left: 16px;
+        top: 6px;
+        border-radius: 100% 0 100% 0;
+      }
+      body > header strong i:after {
+        transform: scaleX(-1);
+        left: 6px;
+        top: 12px;
+        height: 12px;
+        background: white;
+      }
+      body > header nav {
+        display: flex;
+        align-items: center;
+        flex: 1;
+        justify-content: center;
+        height: 100%;
+        gap: clamp(4px, 1.7vw, 28px);
+        margin: 0;
+      }
+      body > header nav a {
+        display: flex;
+        align-items: center;
+        height: 100%;
+        padding: 8px 15px;
+        font-size: 14px;
+        font-weight: 400;
+        color: var(--muted);
+        border: 0;
+        border-radius: 0;
+        text-decoration: none;
+        white-space: nowrap;
+        background: transparent;
+      }
+      body > header nav a:hover {
+        color: var(--green);
+        text-decoration: none;
+      }
+      body > header nav a.active {
+        box-shadow: inset 0 -3px var(--green);
+        color: var(--green);
+        font-weight: 700;
+      }
+      #house {
+        font: inherit;
+        background: #f0f8f4;
+        border: 1px solid #c9e4d6;
+        border-radius: 8px;
+        color: #096947;
+        font-weight: 600;
+        padding: 8px 12px;
+        cursor: pointer;
+      }
+      #house:hover {
+        border-color: var(--green);
+      }
+      #house:focus-visible {
+        outline: 2px solid var(--green);
+        outline-offset: 2px;
+      }
+      #person {
+        font: inherit;
+        color: var(--green);
+        background: #e5f3eb;
+        border: 0;
+        border-radius: 8px;
+        padding: 8px 15px;
+        font-weight: 600;
+        max-width: 155px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        overflow: hidden;
+        text-decoration: none;
+      }
+      #person:hover {
+        background: #d7eee1;
+        color: var(--green);
+      }
+      #alertCount:not(:empty) {
+        border-radius: 20px;
+        background: #d9533b;
+        color: white;
+        font-size: 11px;
+        padding: 1px 6px;
+        margin-left: 4px;
+      }
+      #flash {
+        position: fixed;
+        top: 72px;
+        left: 0;
+        right: 0;
+        background: #fff2e4;
+        border: 0;
+        border-bottom: 1px solid #f2d4b8;
+        border-radius: 0;
+        padding: 7px 3.5%;
+        z-index: 25;
+        align-items: center;
+        justify-content: space-between;
+        font: 14px/1.6 "Segoe UI", "Microsoft YaHei", sans-serif;
+      }
+      #flash:not([hidden]) {
+        display: flex;
+      }
+      #flash > * {
+        background: transparent;
+        border: 0;
+        color: #9c421d;
+        font-weight: 600;
+        padding: 3px;
+        text-decoration: none;
+      }
+      #flash button {
+        font-size: 18px;
+        border-radius: 6px;
+      }
+      #flash button:hover {
+        background: #f2d4b866;
+        color: #9c421d;
+      }
+      body:has(#flash:not([hidden])) #farmBadge,
+      body:has(#flash:not([hidden])) #side {
+        top: 124px;
+      }
+      body:has(#flash:not([hidden])) #side {
+        max-height: calc(100vh - 140px);
+      }
+      @media (max-width: 1100px) {
+        body > header .bar {
+          height: auto;
+          flex-wrap: wrap;
+          padding: 12px 0 0;
+        }
+        body > header .bar nav {
+          order: 3;
+          flex: 0 0 100%;
+          height: 44px;
+          justify-content: space-between;
+          overflow: auto;
+        }
+        #house {
+          margin-right: auto;
+        }
+        #flash {
+          top: 109px;
+        }
+        #farmBadge,
+        #side {
+          top: 122px;
+        }
+        #side {
+          max-height: calc(100vh - 138px);
+        }
+        body:has(#flash:not([hidden])) #farmBadge,
+        body:has(#flash:not([hidden])) #side {
+          top: 158px;
+        }
+        body:has(#flash:not([hidden])) #side {
+          max-height: calc(100vh - 174px);
+        }
+      }
+      @media (max-width: 900px) {
+        body > header nav a {
+          padding: 0 4px;
+          font-size: 13px;
+        }
+      }
       @media (max-width: 850px) {
         body {
           overflow: auto;
         }
-        header {
-          top: 6px;
-          left: 6px;
-          padding: 8px;
+        #farmBadge {
+          top: 106px;
+          left: 8px;
+          padding: 8px 10px;
         }
-        strong {
+        #farmBadge strong {
           font-size: 15px;
-        }
-        header nav {
-          margin-top: 2px;
         }
         #side {
           position: static;
@@ -603,20 +824,36 @@
           padding: 4px;
         }
       }
+      @media (max-width: 560px) {
+        body > header .bar {
+          gap: 6px;
+        }
+        body > header strong {
+          font-size: 18px;
+          gap: 5px;
+        }
+        body > header strong i {
+          transform: scale(0.85);
+        }
+        #person,
+        #house {
+          font-size: 13px;
+          padding: 7px 6px;
+        }
+        #person {
+          max-width: 24vw;
+        }
+      }
     </style>
   </head>
   <body>
+    <header></header>
     <div id="labels"></div>
-    <header>
+    <div id="farmBadge">
       <small>AgriTwin / 温室数字孪生演示</small><br /><strong
         >青禾番茄农场</strong
       >
-      <nav>
-        <a href="/dashboard">生菜温室控制</a>　<a href="/chronos_wur/index.html"
-          >Chronos 回放 ↗</a
-        >
-      </nav>
-    </header>
+    </div>
     <div id="warn">
       正在加载农场。若无法显示，请启用浏览器硬件加速或进入生菜温室控制。
     </div>
@@ -693,6 +930,7 @@
       ><button onclick="location.reload()">重置</button
       ><button onclick="inside()">棚内巡视</button>
     </footer>
+    <script src="/common.js"></script>
     <script src="three.min.js"></script>
     <script src="farm-geometry.js"></script>
     <script src="farm-view.js"></script>
