@@ -16,6 +16,14 @@ SAVE = ROOT / "session.json"
 ASSETS = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
           "/style.css": ("style.css", "text/css"), "/scene.js": ("scene.js", "text/javascript")}
 
+for name, mime in {
+    "index.html": "text/html", "replay.js": "text/javascript", "replay.css": "text/css",
+    "predictions.csv": "text/csv", "metrics.csv": "text/csv", "alerts.csv": "text/csv",
+    "hourly.csv": "text/csv",
+}.items():
+    ASSETS["/chronos_wur/" + name] = ("chronos_wur/" + name, mime)
+
+
 class Farm:
     def __init__(self):
         self.model = Forecasts()

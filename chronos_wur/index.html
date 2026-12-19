@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chronos 实测回放 · AgriTwin</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="replay.css">
+<script defer src="replay.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+<strong><i></i>AgriTwin</strong>
+<a href="/">← 温室总览</a>
+</div></header>
+<main class="wrap">
+<div class="title">
+  <div><h1>番茄温室 · 棚温预测 <small>历史回放</small></h1>
+  <div class="source">WUR 自主温室挑战赛 · 2020 年 5 月 2 日至 29 日 · 6 个分区</div></div>
+  <a href="predictions.csv" download class="primary">下载逐时预测 CSV ↓</a>
+</div>
+<div id="loading" role="status">正在读取 Chronos 推理结果…</div>
+<div id="results" hidden>
+  <article>
+    <div class="head"><h2>Chronos-3 Mini <span>零样本推理</span></h2>
+      <div class="row">
+        <label>历史长度<select id="length"><option value="168">7 天</option><option value="24">24 小时</option></select></label>
+        <label>分区<select id="room"></select></label>
+        <label>起报时刻<select id="origin"></select></label>
+      </div>
+    </div>
+    <div class="head">
+      <div id="legend"></div>
+      <button id="miss">查看高温漏报案例</button>
+    </div>
+    <div class="plot"><canvas id="forecast" role="img" aria-label="起报前六小时实测与未来六小时逐时预测对比"></canvas><output id="tip" hidden></output></div>
+    <div id="outcome"></div>
+    <div class="foot">时间为数据集原始时钟。图上每个时刻对应截至该时刻的上一小时平均棚温，虚线为 28 °C 演示阈值。</div>
+  </article>
+  <article>
+    <div class="head"><h2>全部分区 · 672 次起报</h2><a href="metrics.csv" download>下载误差表 ↓</a></div>
+    <div class="scroll" id="summary"></div>
+    <div class="foot">MAE 和 RMSE 越低越好。P10–P90 区间的名义覆盖率为 80%。所有方法均使用相同的 4,032 个目标值。</div>
+  </article>
+  <article>
+    <div class="head"><h2>不同预测时距的平均绝对误差 <span>°C</span></h2></div>
+    <div class="scroll" id="errors"></div>
+  </article>
+  <article>
+    <div class="head"><h2>高温预警核对</h2><a href="alerts.csv" download>下载预警统计 ↓</a></div>
+    <div class="scroll" id="warnings"></div>
+    <div class="foot">仅统计起报前一小时均温 ≤ 28 °C 的窗口。未来 6 小时内任一小时超过 28 °C 计为一次高温窗口。预警以所选分位数越线为准。</div>
+  </article>
+  <div class="foot"><span>历史输入包括棚温、湿度、两侧开窗、补光、室外温度和辐射。推理只使用起报前的观测。</span>
+  <a href="https://doi.org/10.4121/uuid:88d22c60-21b3-4ea8-90db-20249a5be2a7">WUR 原始数据 ↗</a></div>
+</div>
+</main>
+</body></html>
