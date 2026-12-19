@@ -1,0 +1,7 @@
+@echo off
+cd /d "%~dp0"
+set "PY=.venv\Scripts\python.exe"
+if exist local.bat call local.bat
+if not exist "%PY%" set "PY=python"
+"%PY%" -B server.py --open
+if errorlevel 1 pause

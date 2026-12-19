@@ -1,0 +1,7 @@
+session.json
+session.tmp
+__pycache__/
+.venv/
+work/
+*.log
+local.bat
