@@ -6,6 +6,8 @@ __pycache__/
 work/
 *.log
 local.bat
+api_config.json
+api_config.tmp
 accounts.sqlite3*
 session-*.json
 session-*.tmp

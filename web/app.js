@@ -256,8 +256,17 @@ $('scene').onclick=e=>{
 }
 switchTab(activeTab())
 
-// ===== 智能环控助手（DeepSeek）=====
+// ===== 智能环控助手（可配置模型 API）=====
 const controls=['风机','水肥泵','补光','卷帘']
+const API_PRESETS={
+  deepseek:{base:'https://api.deepseek.com',models:['deepseek-chat','deepseek-reasoner']},
+  openai:{base:'https://api.openai.com/v1',models:['gpt-4o-mini','gpt-4o','gpt-4.1-mini']},
+  moonshot:{base:'https://api.moonshot.cn/v1',models:['moonshot-v1-8k','moonshot-v1-32k']},
+  qwen:{base:'https://dashscope.aliyuncs.com/compatible-mode/v1',models:['qwen-plus','qwen-turbo','qwen-max']},
+  zhipu:{base:'https://open.bigmodel.cn/api/paas/v4',models:['glm-4-flash','glm-4-plus','glm-4-air']},
+  ollama:{base:'http://127.0.0.1:11434/v1',models:['qwen2.5:7b','llama3.1:8b']}
+}
+let apiCfg=null
 const CHAT_KEY=portal.house==='01'?'agritwin.chat':'agritwin.chat.'+portal.house
 const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
 const nowISO=()=>new Date().toISOString()
@@ -546,7 +555,8 @@ async function send(){
     const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({messages:history,context})})
     if(!response.ok)throw Error('接口错误 '+response.status)
-    const {reply,tools_used,proposals}=await response.json()
+    const {reply,tools_used,proposals,mode,model}=await response.json()
+    if(mode)setChatMode(mode==='local'?'本地分析':(model||'API'),mode!=='local')
     const entry={role:'assistant',content:reply,ts:nowISO(),tools_used:tools_used||[],proposals:proposals||[]}
     s.messages.push(entry)
     s.updated=nowISO()
@@ -561,8 +571,137 @@ async function send(){
   }
 }
 
+// ===== API 设置面板 =====
+function setChatMode(text,on){
+  const badge=$('chatMode')
+  if(!badge)return
+  badge.textContent=text
+  badge.classList.toggle('on',!!on)
+}
+function cfgStatus(text,kind){
+  const el=$('cfgStatus')
+  if(!el)return
+  el.textContent=text||''
+  el.className='cfgStatus'+(kind?' '+kind:'')
+}
+function fillPresetModels(key){
+  const dl=$('cfgModels')
+  dl.replaceChildren()
+  const preset=API_PRESETS[key]
+  if(!preset)return
+  for(const m of preset.models){
+    const option=document.createElement('option')
+    option.value=m
+    dl.appendChild(option)
+  }
+}
+function detectPreset(base){
+  const norm=s=>String(s||'').trim().replace(/\/$/,'').toLowerCase()
+  for(const [key,preset] of Object.entries(API_PRESETS)){
+    if(norm(preset.base)===norm(base))return key
+  }
+  return ''
+}
+async function loadApiConfig(){
+  try{
+    const res=await fetch('/api/config',{cache:'no-store'})
+    if(!res.ok)throw Error('HTTP '+res.status)
+    apiCfg=await res.json()
+  }catch(err){
+    apiCfg=null
+    cfgStatus('读取配置失败：'+err.message,'err')
+    return null
+  }
+  $('cfgBase').value=apiCfg.base_url||''
+  $('cfgModel').value=apiCfg.model||''
+  $('cfgTemp').value=apiCfg.temperature??0.4
+  $('cfgTokens').value=apiCfg.max_tokens??1536
+  $('cfgKey').value=''
+  const presetKey=detectPreset(apiCfg.base_url)
+  $('cfgPreset').value=presetKey
+  fillPresetModels(presetKey)
+  $('cfgKey').placeholder=apiCfg.has_key?('已保存 '+apiCfg.api_key_hint+'，留空保持不变'):'未配置'
+  $('cfgKeyHint').textContent=apiCfg.has_key
+    ?`当前已配置：${apiCfg.api_key_hint}（来源：${apiCfg.key_source==='env'?'环境变量':'配置文件'}）· 请求地址 ${apiCfg.endpoint}`
+    :'当前未配置 Key，将使用本地规则分析。支持任意 OpenAI 兼容接口（DeepSeek / OpenAI / Kimi / 通义千问 / 智谱 / Ollama 等）。'
+  setChatMode(apiCfg.configured?(apiCfg.model||'API'):'本地分析',apiCfg.configured)
+  return apiCfg
+}
+function cfgPayload(){
+  const payload={
+    base_url:$('cfgBase').value.trim(),
+    model:$('cfgModel').value.trim()
+  }
+  const temperature=+$('cfgTemp').value
+  const maxTokens=+$('cfgTokens').value
+  if(Number.isFinite(temperature))payload.temperature=temperature
+  if(Number.isFinite(maxTokens))payload.max_tokens=maxTokens
+  const key=$('cfgKey').value.trim()
+  if(key)payload.api_key=key
+  return payload
+}
+async function saveApiConfig(extra={}){
+  cfgStatus('保存中…')
+  try{
+    const res=await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...cfgPayload(),...extra})})
+    if(!res.ok)throw Error('HTTP '+res.status)
+    const result=await res.json()
+    if(!result.ok)throw Error(result.error||'保存失败')
+    await loadApiConfig()
+    cfgStatus(extra.clear_key?'已清除 API Key，将使用本地分析模式':'已保存，新配置即时生效','ok')
+  }catch(err){
+    cfgStatus('保存失败：'+err.message,'err')
+  }
+}
+async function testApiConfig(){
+  cfgStatus('正在测试连接…')
+  $('cfgTest').disabled=true
+  try{
+    const res=await fetch('/api/config/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cfgPayload())})
+    if(!res.ok)throw Error('HTTP '+res.status)
+    const result=await res.json()
+    if(!result.ok)throw Error(result.error||'连接失败')
+    cfgStatus(`连接成功：${result.model} · ${result.latency_ms} ms${result.reply?' · 回复：'+result.reply:''}`,'ok')
+  }catch(err){
+    cfgStatus('连接失败：'+err.message,'err')
+  }finally{
+    $('cfgTest').disabled=false
+  }
+}
+function openCfg(){
+  $('chat').hidden=true
+  $('composer').hidden=true
+  $('hist').hidden=true
+  $('cfg').hidden=false
+  cfgStatus('')
+  loadApiConfig()
+}
+function closeCfg(){
+  $('cfg').hidden=true
+  $('chat').hidden=false
+  $('composer').hidden=false
+}
+$('cfgBtn').onclick=openCfg
+$('cfgBack').onclick=closeCfg
+$('cfgPreset').onchange=()=>{
+  const key=$('cfgPreset').value
+  fillPresetModels(key)
+  const preset=API_PRESETS[key]
+  if(preset){
+    $('cfgBase').value=preset.base
+    if(preset.models.length)$('cfgModel').value=preset.models[0]
+    cfgStatus('已切换预设，填写 API Key 后建议先「测试连接」再保存','')
+  }
+}
+$('cfgSave').onclick=()=>saveApiConfig()
+$('cfgTest').onclick=testApiConfig
+$('cfgClear').onclick=()=>{
+  if(confirm('清除已保存的 API Key？清除后将使用本地分析模式。'))saveApiConfig({clear_key:true})
+}
+
 // ===== 历史对话 =====
 function showHistory(){
+  $('cfg').hidden=true
   $('chat').hidden=true
   $('composer').hidden=true
   $('hist').hidden=false
@@ -598,7 +737,16 @@ $('assistFab').onclick=()=>{
   const box=$('assist')
   const open=box.hidden
   box.hidden=!open
-  if(open){ensureSession();renderChat();$('prompt').focus()}
+  if(open){
+    $('cfg').hidden=true
+    $('hist').hidden=true
+    $('chat').hidden=false
+    $('composer').hidden=false
+    ensureSession()
+    renderChat()
+    if(!apiCfg)loadApiConfig()
+    $('prompt').focus()
+  }
 }
 $('assistClose').onclick=()=>$('assist').hidden=true
 $('newChat').onclick=newChat

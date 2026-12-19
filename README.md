@@ -17,11 +17,11 @@
 - **资源报表**。近 24 小时的环图和桑基图展示分区用水、设备耗电及电量流向。累计用量与固定 7 天对照实验另列。
 - **异常检测**。仿真监测保留最近 48 个仿真小时，按采集、环境和推理分类。可按测点编号（如 A04-WC、B-TEMP）搜索并返回看板。模拟故障会推进共享温室 1 小时。页面操作返回时直接显示新告警，其他打开的页面每 3 秒核对一次。未接入实体采集链路或外部消息推送。
 - **推理告警**。系统核对已请求的非情景模拟预报与下一小时滤波棚温，偏差绝对值超过 3 °C 时提示。只核对有对应预报的小时，切换设备也可能带来偏差。独立测试信号会标记为测试。WUR 历史核查按实测与 P50 偏差超过 3 °C 检索两种历史长度的预测，也可查看补充测点连续缺测区间。
-- **智能环控 Agent**。温室总览页右下角助手支持 DeepSeek Function Calling 工具调用，自动感知当前温室/分区上下文并按需调用 6 项内部只读工具（三区总览、历史统计、LSTM/Transformer 实时与反事实预测推演、39 台设备健康巡检、近 48 小时告警、7 天策略对照与 WUR 指标），并在给出调控建议时输出人工确认（Human-in-the-Loop）控制提案卡片，由用户点击「确认执行」后经后端校验生效。
+- **智能环控 Agent**。温室总览页右下角助手支持 Function Calling 工具调用，自动感知当前温室/分区上下文并按需调用内部只读工具（三区总览、历史统计、LSTM/Transformer 实时与反事实预测推演、39 台设备健康巡检、近 48 小时告警、7 天策略对照与 WUR 指标），并在给出调控建议时输出人工确认（Human-in-the-Loop）控制提案卡片，由用户点击「确认执行」后经后端校验生效。点击助手右上角 ⚙ 可随时修改模型 API（支持任意 OpenAI 兼容接口：DeepSeek / OpenAI / Moonshot Kimi / 通义千问 / 智谱 GLM / 本地 Ollama），支持连接测试，保存后即时生效。未配置 Key 时使用本地规则分析。
 - **个人中心**。创建本机账户后登录，可跨会话保存个人告警确认记录。账户与会话保存在本机 SQLite，登录有效期 12 小时。退出后会话失效。共享仿真允许访客操作，确认告警不会清除原始事件。
-- **推理分析**。点击分区与日期热力图，跳到当日最大绝对误差所在窗口。可联查 19 个观测字段和高温预警流向。新增的 12 个通道仅用于可视化。图表使用本地 Apache ECharts 6.1.0，许可见 [vendor/echarts](vendor/echarts)。
+- **推理分析**。点击分区与日期热力图，跳到当日最大绝对误差所在窗口。可联查 19 个观测字段和高温预警流向。新增的 12 个通道仅用于可视化。图表使用本地 Apache ECharts 6.1.0，许可见 [web/vendor/echarts](web/vendor/echarts)。
 
-![全棚异常检测与测点检索](alerts-preview.png)
+![全棚异常检测与测点检索](docs/images/alerts-preview.png)
 
 ## Chronos-3 Mini 实测回放
 
@@ -48,7 +48,21 @@
 
 每个仿真步长为一小时，三个分区共用天气，每区独立采样、估计状态、预测并控制设备。
 
-![温室总览](preview.png)
+![温室总览](docs/images/preview.png)
+
+## 目录结构
+
+| 路径 | 职责 |
+| --- | --- |
+| `server.py` | HTTP 服务入口：静态资源映射、`/api`、`/api/chat`、`/api/config`、`/api/config/test`、`/account`、`/monitor`、`/history.csv`，以及配置接口读取 |
+| `backend/` | 后端领域模块：`engine.py` 仿真与控制、`simulation.py` 分区对象与基准、`models.py` TorchScript 推理、`equipment.py` 设备巡检、`monitor.py` 诊断快照、`accounts.py` 本机账户、`agent.py` 工具调用 Agent、`api_config.py` 模型 API 配置与错误映射 |
+| `scripts/` | 训练与数据加载脚本：`train.py`、`train_opt.py`、`train_real_best.py`、`load_agc4.py`、`load_xlsx.py` |
+| `web/` | 前端静态资源：`farm.html`（3D 农场）、`index.html`（温室总览）、`alerts.html`、`profile.html` 及 JS/CSS/vendor/贴图 |
+| `chronos_wur/` | WUR 番茄温室 Chronos-3 Mini 零样本实验与回放页面（独立脚本与结果） |
+| `models/` | 预训练权重与评估结果（`lstm.pt`、`transformer.pt`、`*_lstm_best.pt`、`*.json`） |
+| `docs/images/` | README 截图 |
+| `session*.json`、`accounts.sqlite3`、`api_config.json` | 运行时状态、本机账户数据库与模型 API 配置（均被 `.gitignore` 忽略；删除可重置） |
+| `../data/` | 外部公开/实测数据集（AGC4、`data.xlsx`） |
 
 ## 本地运行
 
@@ -62,6 +76,16 @@ python -m venv .venv
 
 其他平台安装 PyTorch 后运行 `python server.py --open`。浏览器访问 http://127.0.0.1:8765 。建议单人使用。每次操作后将本地状态写入 session.json。退出服务后重命名这个文件即可从默认场景重新开始。
 
+## 模型 API 配置
+
+智能助手默认在未配置 Key 时走本地规则分析（不联网）。配置任意 OpenAI 兼容接口后启用大模型工具调用：
+
+- **界面配置（推荐）**：打开 `/dashboard` 右下角助手 → 右上角 ⚙ → 选择服务预设（DeepSeek / OpenAI / Moonshot Kimi / 通义千问 / 智谱 GLM / Ollama 本地 / 自定义）或手填 Base URL、API Key、模型、温度、最大 tokens → 「测试连接」验证 → 「保存」即时生效，无需重启。
+- **配置文件**：保存后写入 `AgriTwin/api_config.json`（已被 `.gitignore` 忽略），也可手动编辑；`api_key` 留空保存会保留已有 Key，点「清除 Key」则切回本地模式。
+- **环境变量回退**：`DEEPSEEK_API_KEY` / `OPENAI_API_KEY` / `LLM_API_KEY`，`DEEPSEEK_BASE_URL` / `OPENAI_BASE_URL` / `LLM_BASE_URL`，`DEEPSEEK_MODEL` / `OPENAI_MODEL` / `LLM_MODEL`；文件中的 `api_key` 存在时优先于环境变量。
+- **请求接口**：`GET /api/config` 返回脱敏配置与模式状态；`POST /api/config` 保存；`POST /api/config/test` 用当前表单参数发起最小请求测试连通性。Key 永远不会通过接口回传明文。
+- **接口地址解析**：Base URL 以 `/v1`、`/v4` 等结尾时追加 `/chat/completions`；`api.deepseek.com` 追加 `/chat/completions`；其它地址追加 `/v1/chat/completions`；已以 `/chat/completions` 结尾则原样使用。
+
 ## 演示流程
 
 1. 在温室图上选择 A、B、C 区，点击五张指标卡查看历史和预测曲线。悬停曲线查看逐时值。
@@ -71,9 +95,11 @@ python -m venv .venv
 5. 修改当前区温湿度上限与墒情下限，模拟丢包或偏移。标量卡尔曼滤波器基于仿真动力学估计先验，缺失、突变或持续偏移触发预测值回填。诊断区显示最近 48 小时的事件。默认场景也会定期注入丢包和温度异常。
 6. 在资源报表下载逐时历史和固定策略对照 CSV。历史含 48 小时阈值预热和初始 13 小时预测控制。修改阈值只影响后续运行。
 
+> 三维农场（`/`）的建模与联动细节见 [docs/3D农场建模说明.md](../docs/3D农场建模说明.md)。
+
 ## 生菜仿真实验复现
 
-在项目根目录运行 `python train.py` 生成权重和 models/metrics.json，再运行 `python simulation.py` 更新 models/benchmark.json，重启服务载入结果。当前权重使用 PyTorch 2.15.0 CPU 训练。不同版本可能出现数值差异。
+在项目根目录运行 `python scripts/train.py` 生成权重和 `models/metrics.json`，再运行 `python -m backend.simulation` 更新 `models/benchmark.json`，重启服务载入结果。当前权重使用 PyTorch 2.15.0 CPU 训练。不同版本可能出现数值差异。
 
 训练和测试分别使用随机种子 20、740，共 2200、460 个滑动窗口。测试序列独立生成，同一序列内的窗口重叠。表中为前 24 个预测步的平均绝对误差。测试时使用已知未来天气与控制条件，持久性基线沿用末次观测。
 
@@ -98,8 +124,8 @@ python -m venv .venv
 
 | 场景 | 权重 | 方案脚本 | 24h 综合相对误差* |
 |---|---|---|---:|
-| 真实数据（AGC4 + data.xlsx） | `models/real_lstm_best.pt` | `train_real_best.py`（`load_agc4.py`、`load_xlsx.py`） | 0.2602（xlsx 非训练）/ 0.4414（AGC4 测试） |
-| 仿真数据（生菜温室 460 窗） | `models/synth_lstm_best.pt` | `train_opt.py` | 0.0624 |
+| 真实数据（AGC4 + data.xlsx） | `models/real_lstm_best.pt` | `scripts/train_real_best.py`（`scripts/load_agc4.py`、`scripts/load_xlsx.py`） | 0.2602（xlsx 非训练）/ 0.4414（AGC4 测试） |
+| 仿真数据（生菜温室 460 窗） | `models/synth_lstm_best.pt` | `scripts/train_opt.py` | 0.0624 |
 
 \* 24h 综合相对误差 = 四项/五项指标 24h MAE 相对持久性基线的比值均值，越低越好。指标详情见同名 `*.json`。
 
@@ -109,6 +135,6 @@ python -m venv .venv
 
 ```powershell
 # 在项目根目录
-.\.venv-chronos\Scripts\python.exe train_real_best.py --threads 8
-.\.venv-chronos\Scripts\python.exe train_opt.py --threads 8
+.\.venv-chronos\Scripts\python.exe scripts\train_real_best.py --threads 8
+.\.venv-chronos\Scripts\python.exe scripts\train_opt.py --threads 8
 ```

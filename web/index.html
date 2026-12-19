@@ -53,9 +53,38 @@
 
 <button id="assistFab" aria-label="打开智能助手" title="智能助手">✦</button>
 <section id="assist" hidden>
-<div class="head"><h2>智能环控 Agent</h2><div class="row"><button id="newChat" title="新建对话">＋</button><button id="snap">导入快照</button><button id="histBtn" title="历史对话">🕐</button><button id="assistClose" title="关闭">×</button></div></div>
+<div class="head"><h2>智能环控 Agent <span id="chatMode" class="modeBadge">本地分析</span></h2><div class="row"><button id="newChat" title="新建对话">＋</button><button id="snap">导入快照</button><button id="histBtn" title="历史对话">🕐</button><button id="cfgBtn" title="API 设置" aria-label="API 设置">⚙</button><button id="assistClose" title="关闭">×</button></div></div>
 <div id="chat"></div>
 <div id="hist" hidden><div class="hhead"><input id="histSearch" type="search" placeholder="搜索对话…"><button id="histBack">返回</button><button id="clearChat">清空全部</button></div><div id="histList"></div></div>
+<div id="cfg" hidden>
+  <div class="hhead"><strong>模型 API 设置</strong><button id="cfgBack" type="button">返回</button></div>
+  <div class="cfgBody">
+    <label>服务预设<select id="cfgPreset">
+      <option value="">自定义（任意 OpenAI 兼容接口）</option>
+      <option value="deepseek">DeepSeek</option>
+      <option value="openai">OpenAI</option>
+      <option value="moonshot">Moonshot / Kimi</option>
+      <option value="qwen">通义千问 DashScope</option>
+      <option value="zhipu">智谱 GLM</option>
+      <option value="ollama">Ollama（本地）</option>
+    </select></label>
+    <label>Base URL<input id="cfgBase" type="url" placeholder="https://api.deepseek.com" spellcheck="false"></label>
+    <label>API Key<input id="cfgKey" type="password" placeholder="未配置" autocomplete="new-password" spellcheck="false"></label>
+    <div id="cfgKeyHint" class="cfgHint"></div>
+    <label>模型<input id="cfgModel" list="cfgModels" placeholder="deepseek-chat" spellcheck="false"><datalist id="cfgModels"></datalist></label>
+    <div class="cfgRow">
+      <label>温度<input id="cfgTemp" type="number" min="0" max="2" step="0.1" value="0.4"></label>
+      <label>最大 tokens<input id="cfgTokens" type="number" min="64" max="16384" step="64" value="1536"></label>
+    </div>
+    <div id="cfgStatus" class="cfgStatus" role="status"></div>
+    <div class="cfgActions">
+      <button id="cfgTest" type="button">测试连接</button>
+      <button id="cfgSave" class="primary" type="button">保存</button>
+      <button id="cfgClear" type="button">清除 Key</button>
+    </div>
+    <p class="cfgNote">保存后立即生效，无需重启。配置仅保存在本机 <code>AgriTwin/api_config.json</code>（服务只监听 127.0.0.1）。未配置 Key 时使用本地规则分析；也可用环境变量 <code>DEEPSEEK_API_KEY</code> / <code>DEEPSEEK_BASE_URL</code> / <code>DEEPSEEK_MODEL</code> 提供配置。</p>
+  </div>
+</div>
 <div id="composer"><textarea id="prompt" rows="2" placeholder="直接提问，助手会自动调用实时数据、设备状态与预测模型分析…"></textarea><button id="send" class="primary">发送</button></div>
 </section>
 </body></html>

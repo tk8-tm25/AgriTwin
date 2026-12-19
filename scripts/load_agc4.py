@@ -14,8 +14,8 @@ import numpy as np
 import pandas as pd
 
 DATA = (
-    Path(r"D:\document\工创赛\决赛农业项目")
-    / "autonomous_greenhouse_challenge4_timeseries"
+    Path(__file__).resolve().parents[2]
+    / "data"
     / "autonomous_greenhouse_challenge4_timeseries"
     / "timeseries"
 )

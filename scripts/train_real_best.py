@@ -21,7 +21,7 @@ from torch import nn
 import load_agc4
 import load_xlsx
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent
 MODELS = ROOT / "models"
 
 TARGETS = ["temp", "soil_temp", "par", "co2"]

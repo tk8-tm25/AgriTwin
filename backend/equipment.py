@@ -1,7 +1,8 @@
 """Health checks for simulation samples and actuator feedback."""
+
 import math
 import random
-from engine import FIELDS
+from .engine import FIELDS
 
 SENSORS = ("空气温度", "空气湿度", "光照", "CO₂", "土壤墒情")
 UNITS = ("°C", "%", "klx", "ppm", "%")
@@ -23,7 +24,9 @@ CHECKS = {
 def validate_device(index, fault):
     if type(index) is not int or index not in range(13):
         raise ValueError
-    allowed = ("offline", "stuck", "range", "drift") if index < 9 else ("timeout", "mismatch")
+    allowed = (
+        ("offline", "stuck", "range", "drift") if index < 9 else ("timeout", "mismatch")
+    )
     if fault and fault not in allowed:
         raise ValueError
 
@@ -47,7 +50,11 @@ def sensor_issue(value, index, previous):
     if not math.isfinite(value) or not lo <= value <= hi:
         return "量程异常"
     # Darkness can legitimately hold the light channel at zero.
-    if len(previous) == 2 and previous[0] == previous[1] == value and not (index == 2 and value == 0):
+    if (
+        len(previous) == 2
+        and previous[0] == previous[1] == value
+        and not (index == 2 and value == 0)
+    ):
         return "疑似卡死"
     return ""
 
@@ -56,8 +63,10 @@ def probe_values(record):
     if "probe_values" in record:
         return record["probe_values"]
     hour = record["hour"]
-    values = [round(record["clean"][4] + (i - 1.5) * 1.2 + .7 * math.sin(hour / 5 + i), 2)
-              for i in range(4)]
+    values = [
+        round(record["clean"][4] + (i - 1.5) * 1.2 + 0.7 * math.sin(hour / 5 + i), 2)
+        for i in range(4)
+    ]
     if "missing" in record:
         values[record["missing"]] = None
     return values
@@ -80,7 +89,7 @@ def adjust_samples(bed, raw):
         previous = [r["raw"][i] for r in bed.history[-2:]]
         fault = bed.faults.get(str(i))
         noise = bed.cleaner.noise[i]
-        reference.append(round(bed.state[i] + rng.gauss(0, noise * .25), 3))
+        reference.append(round(bed.state[i] + rng.gauss(0, noise * 0.25), 3))
         if fault and raw[i] is not None:
             base = bed.state[i] if fault == "drift" else raw[i]
             anchor = last_valid([r["raw"][i] for r in bed.history[-12:]])
@@ -105,7 +114,7 @@ def adjust_samples(bed, raw):
 def record_probes(bed, record):
     values = probe_values(record)
     for i, value in enumerate(values):
-        fault = bed.faults.get(str(5+i))
+        fault = bed.faults.get(str(5 + i))
         if fault:
             anchor = last_valid([probe_values(r)[i] for r in bed.history[-12:]])
             if anchor is None:
@@ -129,8 +138,8 @@ def health(bed):
             sensor = f"{code}{i-4:02}-WC"
             unit = "%"
         else:
-            name = NAMES[i-9]
-            sensor = code + "-" + ACTUATORS[i-9]
+            name = NAMES[i - 9]
+            sensor = code + "-" + ACTUATORS[i - 9]
             unit = ""
         last = None
         streak = missing = 0
@@ -148,27 +157,45 @@ def health(bed):
                     detail += f"，参考 {rec['reference'][i]:.2f}"
                 if reason:
                     detail += f"，估计 {rec['clean'][i]:.2f} {UNITS[i]}"
-                point = [rec["time"], None if value is None else round(value, 2),
-                         round(rec["clean"][i], 2),
-                         round(rec["reference"][i], 2) if "reference" in rec else None]
+                point = [
+                    rec["time"],
+                    None if value is None else round(value, 2),
+                    round(rec["clean"][i], 2),
+                    round(rec["reference"][i], 2) if "reference" in rec else None,
+                ]
             elif i < 9:
-                value = probe_values(rec)[i-5]
-                previous = [probe_values(r)[i-5] for r in records[max(0,pos-2):pos]]
+                value = probe_values(rec)[i - 5]
+                previous = [
+                    probe_values(r)[i - 5] for r in records[max(0, pos - 2) : pos]
+                ]
                 reason = sensor_issue(value, 4, previous)
                 offset = 0 if value is None else value - rec["clean"][4]
                 if not reason and abs(offset) > 3:
-                    sustained = abs(prior_probe_offset) > 3 and prior_probe_offset * offset > 0
+                    sustained = (
+                        abs(prior_probe_offset) > 3 and prior_probe_offset * offset > 0
+                    )
                     reason = "持续偏移" if sustained else "读数异常"
                 prior_probe_offset = 0 if value is None else offset
                 detail = "无读数" if value is None else f"{value:.2f} %"
-                point = [rec["time"], None if value is None else round(value, 2),
-                         round(rec["clean"][4], 2)]
+                point = [
+                    rec["time"],
+                    None if value is None else round(value, 2),
+                    round(rec["clean"][4], 2),
+                ]
             else:
-                command = rec.get("command", rec["controls"])[i-9]
-                value = rec.get("feedback", rec["controls"])[i-9]
-                reason = "无回执" if value is None else "执行不一致" if value != command else ""
-                detail = "指令" + ("开" if command else "关") + " · " + (
-                    "未回传" if value is None else "反馈开" if value else "反馈关")
+                command = rec.get("command", rec["controls"])[i - 9]
+                value = rec.get("feedback", rec["controls"])[i - 9]
+                reason = (
+                    "无回执"
+                    if value is None
+                    else "执行不一致" if value != command else ""
+                )
+                detail = (
+                    "指令"
+                    + ("开" if command else "关")
+                    + " · "
+                    + ("未回传" if value is None else "反馈开" if value else "反馈关")
+                )
                 point = [rec["time"], command, value]
             if value is not None:
                 last = rec["time"]
@@ -180,8 +207,21 @@ def health(bed):
                 alarms.append((rec["hour"], sensor, reason, name + " · " + detail))
             timeline.append([rec["time"], detail, reason])
             series.append(point)
-        devices.append(dict(index=i, sensor=sensor, name=name, zone=code, unit=unit, last=last,
-                            status=reason, streak=streak, detail=detail, timeline=timeline[-6:],
-                            series=series[-12:], advice=CHECKS.get(reason, "本次采样正常"),
-                            fault=bed.faults.get(str(i), "")))
+        devices.append(
+            dict(
+                index=i,
+                sensor=sensor,
+                name=name,
+                zone=code,
+                unit=unit,
+                last=last,
+                status=reason,
+                streak=streak,
+                detail=detail,
+                timeline=timeline[-6:],
+                series=series[-12:],
+                advice=CHECKS.get(reason, "本次采样正常"),
+                fault=bed.faults.get(str(i), ""),
+            )
+        )
     return devices, alarms

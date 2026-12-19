@@ -5,10 +5,12 @@ targets  : temp, soil_temp, par, co2
 features : ext_temp, ext_rad, sin_h, cos_h (+ 8 control features zero-filled, mask=0)
 """
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
-XLSX = r"D:\document\工创赛\决赛农业项目\data.xlsx"
+XLSX = Path(__file__).resolve().parents[2] / "data" / "data.xlsx"
 
 
 def _sheet(sheet, startrow, colmap, bounds, skip_cols=()):

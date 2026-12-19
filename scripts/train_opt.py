@@ -9,16 +9,20 @@ Outputs models/synth_lstm_best.pt and models/synth_lstm_best.json.
 import argparse
 import json
 import random
+import sys
 import time
 from pathlib import Path
 
 import torch
 from torch import nn
 
-from engine import features, initial, normalize, SCALE, step, weather
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+from backend.engine import features, initial, normalize, SCALE, step, weather
 from train import LSTM, evaluate
 
-ROOT = Path(__file__).resolve().parent
+ROOT = ROOT_DIR
 MODELS = ROOT / "models"
 VAL_SEED, TEST_SEED = 900, 740
 
